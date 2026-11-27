@@ -50,8 +50,13 @@ jobs:
           mv "$SITE.new" "$SITE"
           rm -rf "$SITE.old"
           # O servidor só reinicia se o código dele mudou (evita o site cair por 1 s a cada deploy).
-          if ! cmp -s scripts/serve.mjs "$BASE/serve.mjs"; then
-            cp scripts/serve.mjs "$BASE/serve.mjs"
+          # O ranking fica em $BASE/ranking.json e não é tocado pelo deploy.
+          changed=0
+          for f in serve.mjs ranking.mjs; do
+            if ! cmp -s "scripts/$f" "$BASE/$f"; then cp "scripts/$f" "$BASE/$f"; changed=1; fi
+          done
+          if [ "$changed" = 1 ]; then
+            sync
             systemctl --user restart abap-jogo
             sleep 1
           fi

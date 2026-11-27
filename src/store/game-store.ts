@@ -4,12 +4,13 @@ import { createGame, isBlocked, tick } from '../engine/game-engine';
 import { advanceTutorial } from '../engine/tutorial';
 import { virtualMinutes } from '../engine/time-engine';
 import { audio } from '../services/audio';
+import { submitRanking } from '../services/ranking';
 import { loadGame, parseSave, saveGame, storage, SAVE_KEY } from '../services/save';
 import type { Character, Difficulty, GameState, Lang, Notice, Speed } from '../types';
 import { createStore } from './create-store';
 
 export type Screen = 'title' | 'new' | 'game';
-export type Panel = 'tickets' | 'study' | 'shop' | 'career' | 'skills' | 'finance' | 'achievements' | 'settings' | 'help' | 'credits' | 'rest' | null;
+export type Panel = 'tickets' | 'study' | 'shop' | 'career' | 'skills' | 'finance' | 'achievements' | 'settings' | 'help' | 'credits' | 'rest' | 'ranking' | null;
 export interface Settings { lang: Lang; music: number; sfx: number; ambience: number; secondsPerDay: number; autosave: boolean }
 
 const SETTINGS_KEY = 'abap-tycoon:settings';
@@ -60,6 +61,17 @@ export function save(manual = false): boolean {
   return ok;
 }
 
+/** Envia a marca ao ranking geral e avisa a posição (silencioso se offline). */
+let toastId = -1;
+function report(game: GameState, announce: boolean) {
+  void submitRanking(game).then((position) => {
+    if (!position || !announce) return;
+    const n: Notice = { id: toastId--, text: [`Você está em #${position} no ranking geral!`, `You are #${position} in the global ranking!`], tone: 'info' };
+    store.set({ toasts: [...store.get().toasts, n].slice(-4) });
+    setTimeout(() => store.set({ toasts: store.get().toasts.filter((x) => x.id !== n.id) }), 6000);
+  });
+}
+
 /** Única porta de escrita no estado do jogo: clona, aplica e publica. */
 export function act<R>(fn: (draft: GameState) => R): R | undefined {
   const current = store.get().game;
@@ -70,6 +82,7 @@ export function act<R>(fn: (draft: GameState) => R): R | undefined {
   store.set({ game: draft });
   flushNotices(draft);
   if (store.get().settings.autosave) save();
+  if (draft.level > current.level) report(draft, true);
   return result;
 }
 
@@ -78,6 +91,8 @@ function enter(game: GameState) {
   store.set({ game, screen: 'game', panel: null, challenge: null, exam: null, toasts: [] });
   flushNotices(game);
   save();
+  // Reenvia ao continuar: cobre envios que falharam e saves anteriores ao ranking.
+  report(game, false);
 }
 export function newGame(character: Character, difficulty: Difficulty, tutorial: boolean) {
   enter(createGame(character, difficulty, Date.now() | 0, tutorial));

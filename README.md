@@ -28,6 +28,10 @@ Produção: https://abap.epikolabs.com.br (versão em `/version.txt`). Cada push
 publica pelo runner self-hosted do Ubuntu de casa (`.github/workflows/ci-deploy.yml`). Para refazer ou voltar uma versão,
 use "Run workflow" na aba Actions escolhendo a branch/tag.
 
+O ranking geral (`/api/ranking`, em [scripts/ranking.mjs](scripts/ranking.mjs)) guarda uma entrada por carreira em
+`ranking.json`, ao lado do site no servidor, e o deploy não mexe nele. A ordem é cargo mais alto e, no empate, menos dias de carreira.
+Aberto como arquivo local (`file://`), o jogo funciona, mas sem ranking. No `npm run dev` o ranking fica em `.dev-ranking.json`.
+
 Copie `dist/index.html` para qualquer hospedagem estática (Nginx, Apache, GitHub Pages, Netlify, S3).
 O save fica no LocalStorage, vinculado ao endereço: ao mudar de domínio, exporte e importe o JSON em Configurações.
 

@@ -11,7 +11,13 @@ import { createTicket, progressPipeline, progressWork, refreshOffers } from './t
 import { calendar, DAY } from './time-engine';
 import { advanceTutorial } from './tutorial';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+
+/** Id aleatório da carreira para o ranking (não usa a semente: não pode ser previsível). */
+export function newRunId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+export const careerDay = (s: GameState) => Math.floor(s.time / 1440) + 1;
 
 export function createGame(character: Character, difficulty: Difficulty = 'normal', seed = Date.now() | 0, tutorial = true): GameState {
   const s: GameState = {
@@ -26,6 +32,7 @@ export function createGame(character: Character, difficulty: Difficulty = 'norma
     challengeDay: 1, challengesToday: 0, seenChallenges: [],
     stats: { completed: 0, ratingSum: 0, zeroDefect: 0, dumps: 0, performance: 0, cleancore: 0, challenges: 0, transports: 0, incidents: 0, coffees: 0, earned: 0, spent: 0 },
     ledger: [], achievements: [], tutorial: tutorial ? 0 : -1, goalReached: false, goalSeen: false, log: [], notices: [],
+    runId: newRunId(), levelDay: 1,
   };
   s.offers = [createTicket(s, TUTORIAL_TICKET)];
   if (!tutorial) refreshOffers(s);

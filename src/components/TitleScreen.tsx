@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LuBookOpen, LuInfo, LuPlay, LuSettings, LuSparkles } from 'react-icons/lu';
+import { LuBookOpen, LuInfo, LuPlay, LuSettings, LuSparkles, LuTrophy } from 'react-icons/lu';
 import { VERSION } from '../config/balance';
 import { HAIRS, HAIR_STYLES, SHIRTS, SKINS, drawCharacter } from '../game/characters/sprite';
 import { useI18n } from '../i18n';
@@ -34,6 +34,7 @@ export function TitleScreen() {
         <nav className="mt-4 grid gap-2">
           <Button onClick={start}><LuSparkles /> {tr(['Novo jogo', 'New game'])}</Button>
           <Button kind="good" disabled={!hasSave} onClick={continueGame}><LuPlay /> {tr(['Continuar jogo', 'Continue'])}</Button>
+          <Button kind="ghost" onClick={() => store.set({ panel: 'ranking' })}><LuTrophy /> {tr(['Ranking geral', 'Global ranking'])}</Button>
           <Button kind="ghost" onClick={() => store.set({ panel: 'settings' })}><LuSettings /> {tr(['Configurações', 'Settings'])}</Button>
           <Button kind="ghost" onClick={() => store.set({ panel: 'help' })}><LuBookOpen /> {tr(['Como jogar', 'How to play'])}</Button>
           <Button kind="ghost" onClick={() => store.set({ panel: 'credits' })}><LuInfo /> {tr(['Créditos', 'Credits'])}</Button>

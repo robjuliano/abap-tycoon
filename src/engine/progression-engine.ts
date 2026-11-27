@@ -82,6 +82,7 @@ export const canPromote = (s: GameState) => {
 export function promote(s: GameState): boolean {
   if (!canPromote(s)) return false;
   s.level += 1;
+  s.levelDay = Math.floor(s.time / 1440) + 1;
   s.emote = { anim: 'celebrate', until: s.time + 180 };
   const t = CAREER[s.level]!.title;
   notify(s, join(`Promoção! Agora você é ${t[0]}.`, `Promoted! You are now ${t[1]}.`), 'good', 'promo');

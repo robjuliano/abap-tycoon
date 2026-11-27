@@ -205,7 +205,12 @@ test('save: ida e volta, validação e migração', () => {
   old.version = 1; old.state.version = 1; old.state.coffee = 2;
   delete old.state.coffeeToday; delete old.state.seenChallenges; delete old.state.recentEvents; delete old.state.salaryBonus;
   const migrated = parseSave(JSON.stringify(old));
-  assert.equal(migrated.version, 2); assert.equal(migrated.coffeeToday, 2);
+  assert.equal(migrated.version, 3); assert.equal(migrated.coffeeToday, 2);
+  assert.match(migrated.runId, /^[a-f0-9]{32}$/);
+  // v2 → v3: ganha id de ranking; o dia do cargo vira o dia atual.
+  const v2 = JSON.parse(serialize(s)); v2.version = 2; delete v2.state.runId; delete v2.state.levelDay;
+  const m2 = parseSave(JSON.stringify(v2));
+  assert.match(m2.runId, /^[a-f0-9]{32}$/); assert.notEqual(m2.runId, s.runId); assert.equal(m2.levelDay, Math.floor(s.time / 1440) + 1);
 });
 
 test('balanceamento: um jogador razoável chega a Sênior II', () => {

@@ -1,4 +1,4 @@
-import { SAVE_VERSION, createGame } from '../engine/game-engine';
+import { SAVE_VERSION, createGame, newRunId } from '../engine/game-engine';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { EVENT } from '../data/events';
 import { GEAR } from '../data/equipment';
@@ -15,6 +15,8 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 export const MIGRATIONS: Record<number, (s: Json) => Json> = {
   // v1 (pré-lançamento): sem rodízio de desafios/eventos e com "coffee" no lugar de coffeeToday.
   1: ({ coffee, ...s }) => ({ ...s, version: 2, coffeeToday: typeof coffee === 'number' ? coffee : 0, seenChallenges: [], recentEvents: [], salaryBonus: 0 }),
+  // v2: sem ranking. O dia da última promoção não foi guardado; usa o dia atual (nunca melhora a marca real).
+  2: (s) => ({ ...s, version: 3, runId: newRunId(), levelDay: typeof s.time === 'number' ? Math.floor(s.time / 1440) + 1 : 1 }),
 };
 
 export function serialize(state: GameState): string {
@@ -85,6 +87,8 @@ export function parseSave(text: string): GameState {
   if (s.emote && typeof s.emote.until !== 'number') s.emote = null;
   s.ledger = s.ledger.filter((e) => isObject(e) && isText(e.label) && typeof e.amount === 'number');
   s.log = s.log.filter((e) => isObject(e) && isText(e.text));
+  if (!/^[a-f0-9]{32}$/.test(s.runId)) s.runId = newRunId();
+  if (!Number.isInteger(s.levelDay) || s.levelDay < 1) s.levelDay = Math.floor(s.time / 1440) + 1;
   s.notices = [];
   return s;
 }

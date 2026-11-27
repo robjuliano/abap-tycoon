@@ -206,6 +206,10 @@ export interface GameState {
   tutorial: number;
   goalReached: boolean;
   goalSeen: boolean;
+  /** Identifica esta carreira no ranking geral (chave secreta, 32 hex). */
+  runId: string;
+  /** Dia de carreira em que o cargo atual foi alcançado (desempate do ranking). */
+  levelDay: number;
   log: LogEntry[];
   notices: Notice[];
 }

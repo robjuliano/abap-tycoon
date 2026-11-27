@@ -72,6 +72,7 @@ export function CareerPanel() {
   return (
     <>
       <ol className="ladder">{CAREER.map((c, i) => <li key={c.title[1]} className={i === g.level ? 'now' : i < g.level ? 'past' : c.playable ? '' : 'future'}>{tr(c.title)}{!c.playable && <small> · {tr(['em breve', 'coming soon'])}</small>}</li>)}</ol>
+      <div className="mb-3 flex justify-end"><Button kind="ghost" onClick={() => store.set({ panel: 'ranking' })}>🏆 {tr(['Ver ranking geral', 'View global ranking'])}</Button></div>
       <div className="grid gap-3 md:grid-cols-2">
         <article className="card">
           {g.level >= MAX_PLAYABLE ? <><b>🏆 {tr(['Objetivo alcançado', 'Goal reached'])}</b><p>{tr(['Você é ABAP Sênior II. Os próximos cargos chegam em futuras expansões.', 'You are Senior ABAP II. Higher roles arrive in future expansions.'])}</p></> : (

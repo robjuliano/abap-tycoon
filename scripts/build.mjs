@@ -48,7 +48,10 @@ async function build() {
 
 await build();
 if (process.argv.includes('--serve')) {
-  createServer(async (_req, res) => {
+  const { Ranking, rankingHandler } = await import('./ranking.mjs');
+  const api = rankingHandler(new Ranking(join(root, '.dev-ranking.json')));
+  createServer(async (req, res) => {
+    if (await api(req, res)) return;
     try { await build(); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(readFileSync(join(root, 'dist/index.html'))); }
     catch (e) { res.writeHead(500); res.end(String(e)); }
   }).listen(5173, '127.0.0.1', () => console.log('http://localhost:5173 (recompila a cada recarga)'));
