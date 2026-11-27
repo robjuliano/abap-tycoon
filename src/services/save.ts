@@ -1,0 +1,103 @@
+import { SAVE_VERSION, createGame } from '../engine/game-engine';
+import { ACHIEVEMENTS } from '../data/achievements';
+import { EVENT } from '../data/events';
+import { GEAR } from '../data/equipment';
+import { SKILL } from '../data/skills';
+import { TEMPLATE } from '../data/tickets';
+import type { GameState } from '../types';
+
+export const SAVE_KEY = 'abap-tycoon:save';
+const GAME_ID = 'abap-tycoon';
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Cada entrada leva um save da versão N para N+1. */
+export const MIGRATIONS: Record<number, (s: Json) => Json> = {
+  // v1 (pré-lançamento): sem rodízio de desafios/eventos e com "coffee" no lugar de coffeeToday.
+  1: ({ coffee, ...s }) => ({ ...s, version: 2, coffeeToday: typeof coffee === 'number' ? coffee : 0, seenChallenges: [], recentEvents: [], salaryBonus: 0 }),
+};
+
+export function serialize(state: GameState): string {
+  return JSON.stringify({ game: GAME_ID, version: SAVE_VERSION, savedAt: new Date().toISOString(), state });
+}
+
+function sameShape(value: unknown, model: unknown, path: string) {
+  if (typeof model === 'number') { if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(path); }
+  else if (typeof model === 'string' || typeof model === 'boolean') { if (typeof value !== typeof model) throw new Error(path); }
+  else if (Array.isArray(model)) { if (!Array.isArray(value)) throw new Error(path); }
+  else if (isObject(model)) {
+    if (!isObject(value)) throw new Error(path);
+    for (const k of Object.keys(model)) sameShape(value[k], model[k], `${path}.${k}`);
+  }
+}
+const strings = (v: unknown, known?: (id: string) => boolean) =>
+  (v as unknown[]).filter((x): x is string => typeof x === 'string' && (!known || known(x)));
+const STAGES = ['OPEN', 'ANALYSIS', 'DEVELOPMENT', 'UNIT_TEST', 'DEV_COMPLETE', 'QAS', 'UAT', 'PRD', 'COMPLETED'];
+const COMPLEXITY = ['easy', 'medium', 'hard', 'advanced', 'epic'];
+function validTicket(t: unknown, model: unknown): boolean {
+  if (!isObject(t) || !isObject(model)) return false;
+  for (const [k, v] of Object.entries(model)) {
+    if (v === null || Array.isArray(v)) continue;
+    if (typeof t[k] !== typeof v || (typeof v === 'number' && !Number.isFinite(t[k]))) return false;
+  }
+  return !!TEMPLATE[t.templateId as string] && STAGES.includes(t.stage as string) && COMPLEXITY.includes(t.complexity as string)
+    && Array.isArray(t.variant) && t.variant.every((x) => typeof x === 'string') && ['rush', 'balanced', 'careful'].includes(t.approach as string);
+}
+const isText = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'string');
+
+/** Lê, migra e valida um save. Lança Error com mensagem curta se for inválido. */
+export function parseSave(text: string): GameState {
+  if (text.length > 2_000_000) throw new Error('too-large');
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { throw new Error('json'); }
+  if (!isObject(raw) || raw.game !== GAME_ID || !isObject(raw.state) || typeof raw.version !== 'number') throw new Error('format');
+  let data = raw.state;
+  let version = raw.version;
+  if (version > SAVE_VERSION) throw new Error('newer');
+  while (version < SAVE_VERSION) {
+    const m = MIGRATIONS[version];
+    if (!m) throw new Error('version');
+    data = m(data);
+    version += 1;
+  }
+  const model = createGame({ name: 'x', company: 'x', skin: 0, hair: 0, hairStyle: 0, shirt: 0 }, 'normal', 1);
+  sameShape(data, model, 'state');
+  const s = data as unknown as GameState;
+  if (!['relaxed', 'normal', 'hard'].includes(s.difficulty)) throw new Error('state.difficulty');
+  if (![0, 1, 2, 4, 8].includes(s.speed)) s.speed = 1;
+  if (!Number.isInteger(s.level) || s.level < 0 || s.level > 6) throw new Error('state.level');
+  if (!['idle', 'work', 'study', 'rest', 'sleep', 'leisure'].includes(s.activity)) s.activity = 'idle';
+  s.skills = strings(s.skills, (id) => !!SKILL[id]);
+  s.courses = strings(s.courses, (id) => !!SKILL[id]);
+  s.equipment = strings(s.equipment, (id) => !!GEAR[id]);
+  s.certifications = strings(s.certifications);
+  s.achievements = strings(s.achievements, (id) => ACHIEVEMENTS.some((a) => a.id === id));
+  s.recentEvents = strings(s.recentEvents);
+  s.study = Object.fromEntries(Object.entries(s.study).filter(([id, v]) => !!SKILL[id] && Number.isFinite(v)));
+  s.seenChallenges = strings(s.seenChallenges);
+  const ticketModel = model.offers[0];
+  s.offers = s.offers.filter((t) => validTicket(t, ticketModel));
+  s.history = s.history.filter((t) => validTicket(t, ticketModel));
+  if (s.ticket !== null && !validTicket(s.ticket, ticketModel)) throw new Error('state.ticket');
+  if (s.studying !== null && !SKILL[s.studying]) s.studying = null;
+  if (s.pendingEvent && !EVENT[s.pendingEvent.id]) s.pendingEvent = null;
+  if (s.eventResult && !(isText(s.eventResult.title) && isText(s.eventResult.text) && isObject(s.eventResult.effects))) s.eventResult = null;
+  if (s.emote && typeof s.emote.until !== 'number') s.emote = null;
+  s.ledger = s.ledger.filter((e) => isObject(e) && isText(e.label) && typeof e.amount === 'number');
+  s.log = s.log.filter((e) => isObject(e) && isText(e.text));
+  s.notices = [];
+  return s;
+}
+
+/** Armazenamento tolerante a navegadores que bloqueiam o LocalStorage. */
+export const storage = {
+  read(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } },
+  write(key: string, value: string): boolean { try { localStorage.setItem(key, value); return true; } catch { return false; } },
+  remove(key: string) { try { localStorage.removeItem(key); } catch { /* indisponível */ } },
+};
+export function loadGame(): GameState | null {
+  const text = storage.read(SAVE_KEY);
+  if (!text) return null;
+  try { return parseSave(text); } catch { return null; }
+}
+export const saveGame = (s: GameState) => storage.write(SAVE_KEY, serialize(s));

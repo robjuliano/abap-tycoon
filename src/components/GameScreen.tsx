@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import { LuAward, LuBed, LuBriefcase, LuCode, LuGraduationCap, LuNetwork, LuSettings, LuShoppingCart, LuTicket, LuWallet } from 'react-icons/lu';
+import { animation, drinkCoffee, isWorking, setActivity, waterPlant } from '../engine/game-engine';
+import { canPromote } from '../engine/progression-engine';
+import { calendar } from '../engine/time-engine';
+import type { Hotspot } from '../game/scenes/office-scene';
+import { useI18n } from '../i18n';
+import { act, setSpeed, store, useStore, type Panel } from '../store/game-store';
+import type { L } from '../types';
+import { ActivityPanel } from './ActivityPanel';
+import { TopBar } from './Hud';
+import { OfficeCanvas } from './OfficeCanvas';
+import { Celebration, ChallengeModal, EventModal, ExamModal, TutorialCard } from './Overlays';
+
+/** "Trabalhar": sem chamado ativo leva à fila. */
+export function work() {
+  const g = store.get().game!;
+  if (!g.ticket) store.set({ panel: 'tickets' });
+  else act((s) => setActivity(s, 'work'));
+}
+export function GameScreen() {
+  const { tr } = useI18n();
+  const { game, panel } = useStore();
+  const g = game!;
+  const t = g.ticket;
+  const pick = (id: Hotspot) => {
+    const open = (p: Panel) => store.set({ panel: p });
+    ({
+      computer: work, books: () => open('study'), coffee: () => act(drinkCoffee), sofa: () => open('rest'), plant: () => act(waterPlant),
+      window: () => act((s) => setActivity(s, 'leisure')), clock: () => setSpeed(g.speed ? 0 : 1), door: () => act((s) => setActivity(s, 'leisure')), board: () => open('career'),
+    })[id]();
+  };
+  const labels: Record<Hotspot, string> = {
+    computer: tr(['Computador: trabalhar', 'Computer: work']), books: tr(['Estante: estudar', 'Bookshelf: study']), coffee: tr(['Tomar café', 'Drink coffee']),
+    sofa: tr(['Sofá: descansar', 'Sofa: rest']), plant: tr(['Regar a planta (1×/dia)', 'Water the plant (daily)']), window: tr(['Olhar lá fora (lazer, pago)', 'Look outside (leisure, paid)']),
+    clock: tr(['Relógio: pausar/retomar', 'Clock: pause/resume']), door: tr(['Sair para espairecer (lazer, pago)', 'Step out (leisure, paid)']), board: tr(['Quadro: carreira', 'Board: career']),
+  };
+  const actions: [string, L, ReactNode, () => void, boolean, boolean?][] = [
+    ['work', ['Trabalhar', 'Work'], <LuCode />, work, g.activity === 'work'],
+    ['tickets', ['Chamados', 'Tickets'], <LuTicket />, () => store.set({ panel: 'tickets' }), panel === 'tickets', !t && g.offers.length > 0],
+    ['study', ['Estudar', 'Study'], <LuGraduationCap />, () => store.set({ panel: 'study' }), g.activity === 'study'],
+    ['rest', ['Descansar', 'Rest'], <LuBed />, () => store.set({ panel: 'rest' }), ['rest', 'sleep', 'leisure'].includes(g.activity), g.energy < 30 || g.stress > 70],
+    ['shop', ['Loja', 'Shop'], <LuShoppingCart />, () => store.set({ panel: 'shop' }), panel === 'shop'],
+    ['career', ['Carreira', 'Career'], <LuBriefcase />, () => store.set({ panel: 'career' }), panel === 'career', canPromote(g)],
+    ['skills', ['Habilidades', 'Skills'], <LuNetwork />, () => store.set({ panel: 'skills' }), panel === 'skills'],
+    ['finance', ['Finanças', 'Finances'], <LuWallet />, () => store.set({ panel: 'finance' }), panel === 'finance'],
+    ['achievements', ['Conquistas', 'Awards'], <LuAward />, () => store.set({ panel: 'achievements' }), panel === 'achievements'],
+    ['settings', ['Configurações', 'Settings'], <LuSettings />, () => store.set({ panel: 'settings' }), panel === 'settings'],
+  ];
+  const c = calendar(g.time);
+  const progress = isWorking(g) && t?.need ? t.done / t.need : null;
+  return (
+    <main className="game">
+      <TopBar />
+      <div className="stage">
+        <div className="company">{g.character.company}<small>{g.character.name}</small></div>
+        <OfficeCanvas labels={labels} onPick={pick} view={{ minuteOfDay: c.minuteOfDay, weekend: c.weekend, level: g.level, equipment: g.equipment, skills: g.skills.length, anim: animation(g), character: g.character, progress, watered: g.wateredDay === c.day, speed: g.speed }} />
+        {!g.speed && <div className="paused">❚❚ {tr(['PAUSADO', 'PAUSED'])}</div>}
+        <TutorialCard />
+      </div>
+      <ActivityPanel />
+      <nav className="actions">
+        {actions.map(([id, label, icon, run, on, alert]) => (
+          <button type="button" key={id} className={on ? 'on' : ''} onClick={run} title={tr(label)}>{icon}<span>{tr(label)}</span>{alert && <i />}</button>
+        ))}
+      </nav>
+      <EventModal /><ChallengeModal /><ExamModal /><Celebration />
+    </main>
+  );
+}

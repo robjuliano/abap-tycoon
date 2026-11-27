@@ -1,0 +1,136 @@
+import { COFFEE, LEISURE_COST_PER_HOUR } from '../../config/balance';
+import { ACHIEVEMENTS } from '../../data/achievements';
+import { CAREER, CERTIFICATIONS, MAX_PLAYABLE } from '../../data/career';
+import { CHALLENGE_LIST } from '../../data/challenges';
+import { EQUIPMENT } from '../../data/equipment';
+import { buyEquipment, monthlyExpenses, salary } from '../../engine/economy-engine';
+import { drinkCoffee, setActivity } from '../../engine/game-engine';
+import { averageRating, certificationBlock, promote, promotionRequirements } from '../../engine/progression-engine';
+import { calendar } from '../../engine/time-engine';
+import { useI18n } from '../../i18n';
+import { act, store, useStore } from '../../store/game-store';
+import type { ActivityKind, L } from '../../types';
+import { ticketName } from '../ActivityPanel';
+import { Bar, Button } from '../ui';
+
+export function RestPanel() {
+  const { tr, money } = useI18n();
+  const g = useStore().game!;
+  const go = (a: ActivityKind) => { act((s) => setActivity(s, a)); store.set({ panel: null }); };
+  const options: [ActivityKind, string, L, L][] = [
+    ['rest', '🛋️', ['Descansar', 'Rest'], ['Recupera energia e alivia um pouco o estresse.', 'Restores energy and eases some stress.']],
+    ['sleep', '😴', ['Dormir', 'Sleep'], ['Melhor recuperação; o tempo passa 4× mais rápido.', 'Best recovery; time runs 4× faster.']],
+    ['leisure', '🎮', ['Lazer', 'Leisure'], [`Derruba o estresse. Custa ${money(LEISURE_COST_PER_HOUR)}/h.`, `Crushes stress. Costs ${money(LEISURE_COST_PER_HOUR)}/h.`]],
+  ];
+  return (
+    <div className="grid gap-3">
+      {options.map(([a, icon, name, desc]) => <article key={a} className="card"><b>{icon} {tr(name)}</b><p>{tr(desc)}</p><Button kind="good" disabled={g.collapsed} onClick={() => go(a)}>{tr(name)}</Button></article>)}
+      <article className="card"><b>☕ {tr(['Café', 'Coffee'])}</b>
+        <p>{tr([`Energia e produtividade temporárias. Mais de ${COFFEE.safePerDay} por dia faz mal.`, `Temporary energy and productivity. More than ${COFFEE.safePerDay} a day backfires.`])}</p>
+        <small>{tr(['Hoje', 'Today'])}: {g.coffeeToday} · {g.equipment.includes('coffee') ? tr(['cafeteira própria', 'own machine']) : money(COFFEE.price)}</small>
+        <Button onClick={() => { act(drinkCoffee); store.set({ panel: null }); }}>{tr(['Tomar café', 'Drink coffee'])}</Button>
+      </article>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={g.overnight} onChange={(e) => act((s) => { s.overnight = e.target.checked; if (s.overnight && s.activity === 'sleep') s.activity = s.resume === 'sleep' ? 'idle' : s.resume; })} />
+        {tr(['Virar a noite (sem sono automático às 23h; hora extra cansa e estressa mais)', 'All-nighters (no automatic sleep at 11 PM; overtime hurts more)'])}
+      </label>
+    </div>
+  );
+}
+
+export function ShopPanel() {
+  const { tr, money } = useI18n();
+  const g = useStore().game!;
+  const icons: Record<string, string> = { ssd: '💾', monitor: '🖥️', ram: '🧠', fiber: '📶', coffee: '☕', chair: '🪑', desk: '🗄️', ac: '❄️', laptop: '💻', workstation: '🚀' };
+  return (
+    <>
+      <p className="note">{tr(['Saldo', 'Balance'])}: <b>{money(g.money)}</b></p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {EQUIPMENT.map((e) => {
+          const owned = g.equipment.includes(e.id);
+          return (
+            <article key={e.id} className={`card ${owned ? 'owned' : ''}`}>
+              <b>{icons[e.id]} {tr(e.name)}</b><p>{tr(e.benefit)}</p>
+              <small>{e.upkeep ? `${tr(['Custo mensal', 'Monthly cost'])} ${money(e.upkeep)}` : tr(['Sem custo mensal', 'No monthly cost'])}</small>
+              <Button kind="good" disabled={owned || g.money < e.price} onClick={() => act((s) => buyEquipment(s, e.id))}>{owned ? tr(['Instalado ✓', 'Installed ✓']) : money(e.price)}</Button>
+            </article>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export function CareerPanel() {
+  const { tr, money, lang } = useI18n();
+  const g = useStore().game!;
+  const reqs = promotionRequirements(g);
+  const startExam = (id: string) => {
+    const pool = CHALLENGE_LIST.filter((c) => c.kind === 'choice').sort(() => Math.random() - 0.5).slice(0, 3);
+    store.set({ exam: `${id}:${pool.map((c) => c.id).join(',')}`, panel: null });
+  };
+  return (
+    <>
+      <ol className="ladder">{CAREER.map((c, i) => <li key={c.title[1]} className={i === g.level ? 'now' : i < g.level ? 'past' : c.playable ? '' : 'future'}>{tr(c.title)}{!c.playable && <small> · {tr(['em breve', 'coming soon'])}</small>}</li>)}</ol>
+      <div className="grid gap-3 md:grid-cols-2">
+        <article className="card">
+          {g.level >= MAX_PLAYABLE ? <><b>🏆 {tr(['Objetivo alcançado', 'Goal reached'])}</b><p>{tr(['Você é ABAP Sênior II. Os próximos cargos chegam em futuras expansões.', 'You are Senior ABAP II. Higher roles arrive in future expansions.'])}</p></> : (
+            <>
+              <b>{tr(['Próxima promoção', 'Next promotion'])}: {tr(CAREER[g.level + 1]!.title)}</b>
+              {reqs.map((r) => <div key={r.label[0]}><div className="row"><span>{r.ok ? '✅' : '⬜'} {tr(r.label)}</span><b>{Math.floor(r.have * 10) / 10} / {r.need}</b></div><Bar value={(r.have / r.need) * 100} color={r.ok ? '#7ee787' : '#ffd166'} /></div>)}
+              <Button kind="good" disabled={reqs.some((r) => !r.ok)} onClick={() => { act(promote); store.set({ panel: null }); }}>{tr(['Pedir promoção', 'Request promotion'])}</Button>
+              <small>{tr(['Salário atual', 'Current salary'])}: {money(salary(g))}</small>
+            </>
+          )}
+        </article>
+        <article className="card"><b>🎓 {tr(['Certificações', 'Certifications'])}</b>
+          <p>{tr(['Prova de 3 perguntas; acerte pelo menos 2. A taxa é cobrada a cada tentativa concluída.', '3 questions; get at least 2 right. The fee applies to each finished attempt.'])}</p>
+          {CERTIFICATIONS.map((c) => {
+            const block = certificationBlock(g, c.id);
+            return (
+              <div key={c.id} className="row">
+                <span>{tr(c.name)}<small>{block ? tr(block) : money(c.price)}</small></span>
+                <Button disabled={!!block} onClick={() => startExam(c.id)}>{g.certifications.includes(c.id) ? '✓' : `${tr(['Prova', 'Exam'])} ${money(c.price)}`}</Button>
+              </div>
+            );
+          })}
+        </article>
+      </div>
+      <h3>{tr(['Histórico', 'History'])} · {g.stats.completed} {tr(['entregas', 'deliveries'])} · ★ {averageRating(g).toFixed(2)}</h3>
+      {g.history.slice(0, 12).map((t) => <div key={t.uid} className="row"><span>{ticketName(t, lang === 'pt' ? 0 : 1).title} <small>{t.client}</small></span><b>★ {t.rating}</b></div>)}
+    </>
+  );
+}
+
+export function FinancePanel() {
+  const { tr, money } = useI18n();
+  const g = useStore().game!;
+  const cards: [L, string][] = [
+    [['Saldo', 'Balance'], money(g.money)], [['Salário mensal', 'Monthly salary'], money(salary(g))],
+    [['Despesas mensais', 'Monthly expenses'], money(monthlyExpenses(g))], [['Próximo pagamento', 'Next payday'], `${calendar(g.time).daysToPay} ${tr(['dia(s)', 'day(s)'])}`],
+  ];
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-4">{cards.map(([label, v]) => <article key={label[0]} className="card"><small>{tr(label)}</small><b>{v}</b></article>)}</div>
+      <p className="note">{tr(['Empregado: salário + bônus por entrega (40% do valor) e bônus mensal com média ★4. Freelances pagam o valor integral. Dívidas abaixo de −R$ 1.500 são renegociadas, com perda de reputação.', 'Employed: salary + delivery bonus (40% of value) and a monthly bonus at ★4 average. Freelance pays in full. Debt below −R$ 1,500 is renegotiated at a reputation cost.'])}</p>
+      <div className="row"><span>{tr(['Total recebido', 'Total earned'])}</span><b>{money(g.stats.earned)}</b></div>
+      <div className="row"><span>{tr(['Total gasto', 'Total spent'])}</span><b>{money(g.stats.spent)}</b></div>
+      <h3>{tr(['Extrato', 'Statement'])}</h3>
+      {g.ledger.slice(0, 30).map((e, i) => <div key={i} className="row"><span><small>D{e.day}</small> {tr(e.label)}</span><b className={e.amount < 0 ? 'text-red-300' : 'text-green-300'}>{money(e.amount)}</b></div>)}
+      {!g.ledger.length && <p className="note">{tr(['Sem movimentações ainda.', 'No transactions yet.'])}</p>}
+    </>
+  );
+}
+
+export function AchievementsPanel() {
+  const { tr } = useI18n();
+  const g = useStore().game!;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {ACHIEVEMENTS.map((a) => {
+        const got = g.achievements.includes(a.id);
+        return <article key={a.id} className={`card ${got ? 'owned' : 'opacity-60'}`}><b>{got ? '🏅' : '🔒'} {tr(a.name)}</b><p>{tr(a.desc)}</p></article>;
+      })}
+    </div>
+  );
+}

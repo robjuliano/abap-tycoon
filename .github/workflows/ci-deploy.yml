@@ -1,0 +1,62 @@
+# Testes em todo PR e push. Deploy em produção (https://abap.epikolabs.com.br) a cada push na main,
+# rodando no runner self-hosted do Ubuntu de casa. Também pode ser disparado na mão (aba Actions),
+# o que serve para refazer o deploy ou voltar uma versão (escolha a branch/tag em "Run workflow").
+name: CI e deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: testes
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, abap]
+    concurrency:
+      group: deploy-producao
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          BASE="$HOME/deploy/abap-tycoon"
+          SITE="$BASE/site"
+          mkdir -p "$BASE"
+          rm -rf "$SITE.new" "$SITE.old"
+          cp -a dist "$SITE.new"
+          echo "${GITHUB_SHA::7}" > "$SITE.new/version.txt"
+          [ -d "$SITE" ] && mv "$SITE" "$SITE.old"
+          mv "$SITE.new" "$SITE"
+          rm -rf "$SITE.old"
+          # O servidor só reinicia se o código dele mudou (evita o site cair por 1 s a cada deploy).
+          if ! cmp -s scripts/serve.mjs "$BASE/serve.mjs"; then
+            cp scripts/serve.mjs "$BASE/serve.mjs"
+            systemctl --user restart abap-jogo
+            sleep 1
+          fi
+          # Grava no disco já: uma queda de energia logo após o deploy zerou arquivos uma vez.
+          sync
+          # Confere que o servidor entrega exatamente o que foi gerado.
+          [ "$(curl -fsS http://127.0.0.1:4174/ | sha256sum)" = "$(sha256sum < dist/index.html)" ]
+          echo "No ar: ${GITHUB_SHA::7} em https://abap.epikolabs.com.br" >> "$GITHUB_STEP_SUMMARY"

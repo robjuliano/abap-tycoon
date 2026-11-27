@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# cópias antigas / exportações locais
+abap-tycoon/
+abap-tycoon.html
+abap-tycoon.zip
