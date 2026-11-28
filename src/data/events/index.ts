@@ -11,6 +11,27 @@ const ev = (id: string, weight: number, title: L, text: L, choices: EventChoice[
 export const FRIDAY_EVENT = 'friday';
 
 export const EVENT_LIST: GameEventDef[] = [
+  // Especialista e Arquiteto.
+  ev('designreview', 7, ['Revisão de design', 'Design review'], ['O time apresenta a solução de um projeto grande. Você vê um acoplamento perigoso no centro de tudo.', 'The team presents a big project’s solution. You spot a dangerous coupling at its core.'], [
+    k(['Apontar e propor alternativa', 'Point it out and propose an alternative'], 'communication', 55, { rep: 4, xp: 120, hours: 2 }, ['A equipe adotou a alternativa. Meses de dor evitados.', 'The team adopted the alternative. Months of pain avoided.'], { rep: -2, stress: 10, hours: 2 }, ['A discussão esquentou e ninguém mudou de ideia.', 'The discussion got heated and nobody changed their mind.'], 'leadership'),
+    c(['Aprovar com ressalvas por escrito', 'Approve with written caveats'], { rep: 1, xp: 40, hours: 1 }, ['Registrado. Se der errado, está documentado.', 'On record. If it goes wrong, it is documented.']),
+    c(['Aprovar para não atrasar', 'Approve to avoid delays'], { rep: -3, stress: 6 }, ['O acoplamento vai cobrar a conta mais tarde.', 'The coupling will send its bill later.']),
+  ], { minLevel: 7 }),
+  ev('mentoring', 6, ['Mentoria', 'Mentoring'], ['Uma desenvolvedora júnior pede ajuda: está travada há dois dias em um dump.', 'A junior developer asks for help: she has been stuck on a dump for two days.'], [
+    c(['Depurar junto, explicando o caminho', 'Debug together, explaining each step'], { hours: 2, xp: 60, rep: 3, stress: -4 }, ['Ela achou o erro sozinha no fim. Você lembrou por que gosta disso.', 'She found the bug herself in the end. You remembered why you enjoy this.']),
+    c(['Resolver rápido e mandar o código', 'Fix it fast and send the code'], { hours: 0.5, rep: 1 }, ['Resolvido. Semana que vem ela volta com outro igual.', 'Fixed. Next week she will be back with the same problem.']),
+    c(['Indicar a documentação', 'Point her to the docs'], { rep: -1 }, ['“Ok…” A mensagem ficou no ar.', '“Ok…” The message hung in the air.']),
+  ], { minLevel: 7 }),
+  ev('incident3am', 5, ['Incidente às 3h', '3 AM incident'], ['O celular toca às 3h: a integração com o banco parou e os pagamentos do dia não saíram.', 'Your phone rings at 3 AM: the bank integration stopped and today’s payments did not go out.'], [
+    k(['Liderar a sala de crise', 'Lead the war room'], 'leadership', 50, { rep: 6, xp: 150, energy: -30, stress: 10 }, ['Pagamentos saíram às 6h. O diretor mandou um obrigado.', 'Payments went out at 6 AM. The director sent a thank-you.'], { rep: -3, energy: -40, stress: 22 }, ['Cada um puxou para um lado. Só voltou à tarde.', 'Everyone pulled in a different direction. It came back in the afternoon.'], 'leadership'),
+    k(['Investigar sozinho os logs', 'Dig through the logs alone'], 'quality', 60, { rep: 3, xp: 80, energy: -35, stress: 12 }, ['Certificado vencido. Trocado, pagamentos liberados.', 'An expired certificate. Replaced, payments released.'], { energy: -40, stress: 20, rep: -2 }, ['Você ficou acordado à toa.', 'You stayed up for nothing.'], 'webservices'),
+    c(['Acionar o plantão e voltar a dormir', 'Page the on-call team and go back to sleep'], { rep: -2, energy: 5 }, ['Resolveram às 9h. Perguntaram onde você estava.', 'They fixed it at 9 AM. They asked where you were.']),
+  ], { minLevel: 7, tags: ['incident'] }),
+  ev('tradeoff', 6, ['Decisão de arquitetura', 'Architecture decision'], ['Prazo curto: estender o standard por um caminho rápido não liberado, ou fazer o certo com APIs liberadas e atrasar duas semanas?', 'Tight deadline: extend standard through a quick unreleased path, or do it right with released APIs and slip two weeks?'], [
+    k(['Defender o caminho limpo com números', 'Defend the clean path with numbers'], 'negotiation', 55, { rep: 5, xp: 120, deadline: 3 }, ['A diretoria aceitou o prazo. A próxima atualização vai passar liso.', 'The board accepted the date. The next upgrade will go smoothly.'], { rep: -2, stress: 12 }, ['Prazo mantido, e você ainda ficou com fama de lento.', 'Deadline kept, and you got a reputation for being slow.'], 'cleancore'),
+    c(['Atalho documentado como dívida técnica', 'Shortcut, logged as technical debt'], { rep: 1, xp: 30, bugs: 1 }, ['Entregue no prazo. A dívida ficou registrada no backlog.', 'Delivered on time. The debt is logged in the backlog.']),
+    c(['Atalho sem avisar ninguém', 'Shortcut without telling anyone'], { rep: -4, bugs: 2 }, ['Funcionou. Até a próxima atualização.', 'It worked. Until the next upgrade.']),
+  ], { minLevel: 7, needsTicket: true }),
   ev('friday', 0, ['Incidente crítico em produção', 'Critical production incident'],
     ['Sexta-feira, 17h58. O faturamento do cliente parou após um transporte.', 'Friday, 5:58 PM. Billing stopped after a transport.'], [
       k(['Investigar o dump', 'Investigate the dump'], 'quality', 24, { rep: 6, xp: 90, energy: -18, stress: 8, hours: 2 }, ['Um campo vazio na ST22. Corrigido antes das 20h.', 'An empty field in ST22. Fixed before 8 PM.'], { rep: -3, energy: -30, stress: 20, hours: 5 }, ['Você se perdeu no dump até de madrugada.', 'You got lost in the dump until dawn.'], 'debugging'),

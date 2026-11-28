@@ -6,9 +6,9 @@ import { resolveEvent, successChance } from '../engine/event-engine';
 import { canLearn, canPromote, promote, certificationBlock, coursePrice, studyNeed } from '../engine/progression-engine';
 import { virtualMinutes, calendar } from '../engine/time-engine';
 import { EVENT } from '../data/events';
-import { SKILLS } from '../data/skills';
+import { SKILL, SKILLS } from '../data/skills';
 import { EQUIPMENT } from '../data/equipment';
-import { CAREER } from '../data/career';
+import { CAREER, MAX_PLAYABLE, TOP_CERTS } from '../data/career';
 import { CERTIFICATIONS } from '../data/certifications';
 import type { GameState } from '../types';
 
@@ -19,7 +19,7 @@ export function autoplay(seed: number, maxDays = 150) {
   const milestones: { level: number; day: number; minutes: number }[] = [];
   let realSeconds = 0;
   let first: number | null = null;
-  while (s.level < 6 && s.time < maxDays * 1440) {
+  while (s.level < MAX_PLAYABLE && s.time < maxDays * 1440) {
     if (s.pendingEvent) {
       const c = EVENT[s.pendingEvent.id]!.choices;
       let best = 0;
@@ -40,12 +40,19 @@ export function autoplay(seed: number, maxDays = 150) {
       if (uatApproved(t)) transport(s, 'PRD');
       if (s.time > t.deadline + 2 * 1440 && t.stage === 'DEVELOPMENT') abandonTicket(s);
     }
-    const certs = CAREER[s.level + 1]?.req?.certs ?? 0;
-    if (s.certifications.length < certs) {
-      const c = CERTIFICATIONS.find((x) => !certificationBlock(s, x.id) && s.money > x.price + 300);
+    const req = CAREER[s.level + 1]?.req;
+    const needTop = (req?.topCerts ?? 0) > s.certifications.filter((id) => TOP_CERTS.includes(id)).length;
+    if (s.certifications.length < (req?.certs ?? 0) || needTop) {
+      const order = needTop ? [...CERTIFICATIONS].sort((a, b) => Number(TOP_CERTS.includes(b.id)) - Number(TOP_CERTS.includes(a.id))) : CERTIFICATIONS;
+      const c = order.find((x) => !certificationBlock(s, x.id) && s.money > x.price + 300);
       if (c) takeExam(s, c.id, 10, 10);
     }
-    const next = SKILLS.filter((k) => canLearn(s, k.id) && k.branch !== 'functional').sort((a, b) => studyNeed(a.id) - studyNeed(b.id))[0];
+    // Primeiro o que o próximo cargo exige (e os pré-requisitos disso); depois, o mais barato.
+    const goal = new Set<string>();
+    const want = (id: string) => { if (s.skills.includes(id) || goal.has(id)) return; goal.add(id); SKILL[id]!.requires.forEach(want); };
+    (req?.skills ?? []).forEach(want);
+    const learnable = SKILLS.filter((k) => canLearn(s, k.id) && k.branch !== 'functional').sort((a, b) => studyNeed(a.id) - studyNeed(b.id));
+    const next = learnable.find((k) => goal.has(k.id)) ?? learnable[0];
     const needCourse = s.courses.length < (CAREER[s.level + 1]?.req?.courses ?? 0);
     if (next && needCourse && s.money > coursePrice(next.id) + 200) buyCourse(s, next.id);
     const gearNext = EQUIPMENT.find((g) => !s.equipment.includes(g.id));

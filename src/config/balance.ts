@@ -75,7 +75,7 @@ export const DETECTION = { quick: 0.45, thorough: 0.78, qas: 0.55, uat: 0.3, prd
 export const LATE = { repPerDay: 1, cancelAfterDays: 3 };
 
 export const ECONOMY = {
-  salary: [1500, 2600, 3400, 4600, 5800, 7600, 9500],
+  salary: [1500, 2600, 3400, 4600, 5800, 7600, 9500, 12000, 14800],
   livingCost: 900,
   livingCostPerLevel: 220,
   debtLimit: -1500,

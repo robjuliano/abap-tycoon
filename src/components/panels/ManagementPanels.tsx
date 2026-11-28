@@ -107,7 +107,7 @@ export function CareerPanel() {
       <div className="mb-3 flex justify-end"><Button kind="ghost" onClick={() => store.set({ panel: 'ranking' })}>🏆 {tr(['Ver ranking geral', 'View global ranking'])}</Button></div>
       <div className="grid gap-3 md:grid-cols-2">
         <article className="card">
-          {g.level >= MAX_PLAYABLE ? <><b>🏆 {tr(['Objetivo alcançado', 'Goal reached'])}</b><p>{tr(['Você é ABAP Sênior II. Os próximos cargos chegam em futuras expansões.', 'You are Senior ABAP II. Higher roles arrive in future expansions.'])}</p><p>{tr(['Curtiu chegar até aqui? Apoie o jogo para ajudar a criar os próximos cargos.', 'Enjoyed getting here? Support the game to help build the next roles.'])}</p><SupportButton /></> : (
+          {g.level >= MAX_PLAYABLE ? <><b>🏆 {tr(['Objetivo alcançado', 'Goal reached'])}</b><p>{tr([`Você é ${CAREER[g.level]!.title[0]}. Consultor independente, fundador e CEO chegam em futuras expansões.`, `You are ${CAREER[g.level]!.title[1]}. Independent consultant, founder and CEO arrive in future expansions.`])}</p><p>{tr(['Curtiu chegar até aqui? Apoie o jogo para ajudar a criar os próximos cargos.', 'Enjoyed getting here? Support the game to help build the next roles.'])}</p><SupportButton /></> : (
             <>
               <b>{tr(['Próxima promoção', 'Next promotion'])}: {tr(CAREER[g.level + 1]!.title)}</b>
               {reqs.map((r) => <div key={r.label[0]}><div className="row"><span>{r.ok ? '✅' : '⬜'} {tr(r.label)}</span><b>{Math.floor(r.have * 10) / 10} / {r.need}</b></div><Bar value={(r.have / r.need) * 100} color={r.ok ? '#7ee787' : '#ffd166'} /></div>)}

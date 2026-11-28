@@ -1,6 +1,6 @@
 import { CHALLENGES, COFFEE, ECONOMY, EXAM, STUDY_HOURS } from '../config/balance';
 import { ACHIEVEMENTS } from '../data/achievements';
-import { CAREER, MAX_PLAYABLE } from '../data/career';
+import { CAREER, MAX_PLAYABLE, SENIOR_MILESTONE, TOP_CERTS } from '../data/career';
 import { CERT } from '../data/certifications';
 import { GEAR, type EquipmentEffect } from '../data/equipment';
 import { BOOSTS, SUBSCRIPTION, type ServiceEffect } from '../data/services';
@@ -85,7 +85,13 @@ export function promotionRequirements(s: GameState): Requirement[] {
     [['Dias de carreira', 'Career days'], Math.floor(s.time / 1440) + 1, r.days],
     [['Cursos pagos', 'Paid courses'], s.courses.length, r.courses],
     [['Certificações', 'Certifications'], s.certifications.length, r.certs],
+    [['Chamados épicos entregues', 'Epic tickets delivered'], s.stats.epics, r.epics ?? 0],
+    [['Certificação de topo (Profissional ou ABAP Cloud)', 'Top certification (Professional or ABAP Cloud)'], s.certifications.filter((id) => TOP_CERTS.includes(id)).length, r.topCerts ?? 0],
   ];
+  if (r.skills?.length) {
+    const names = r.skills.map((id) => SKILL[id]!.name);
+    rows.push([[`Domínio: ${names.map((n) => n[0]).join(', ')}`, `Mastery: ${names.map((n) => n[1]).join(', ')}`], r.skills.filter((id) => s.skills.includes(id)).length, r.skills.length]);
+  }
   return rows.filter((x) => x[2] > 0).map(([label, have, need]) => ({ label, have, need, ok: have >= need }));
 }
 export const canPromote = (s: GameState) => {
@@ -99,7 +105,7 @@ export function promote(s: GameState): boolean {
   s.emote = { anim: 'celebrate', until: s.time + 180 };
   const t = CAREER[s.level]!.title;
   notify(s, join(`Promoção! Agora você é ${t[0]}.`, `Promoted! You are now ${t[1]}.`), 'good', 'promo');
-  if (s.level >= MAX_PLAYABLE) s.goalReached = true;
+  if (s.level >= SENIOR_MILESTONE) s.goalReached = true;
   checkAchievements(s);
   return true;
 }

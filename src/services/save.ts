@@ -1,6 +1,7 @@
 import { SAVE_VERSION, createGame, newRunId } from '../engine/game-engine';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { EVENT } from '../data/events';
+import { MAX_PLAYABLE } from '../data/career';
 import { CERT, LEGACY_CERTS } from '../data/certifications';
 import { GEAR } from '../data/equipment';
 import { BOOSTS, CONSUMABLE, SUBSCRIPTION } from '../data/services';
@@ -25,6 +26,11 @@ export const MIGRATIONS: Record<number, (s: Json) => Json> = {
   4: (s) => ({
     ...s, version: 5, examFails: {},
     certifications: Array.isArray(s.certifications) ? [...new Set(s.certifications.map((id: unknown) => LEGACY_CERTS[String(id)] ?? id))] : [],
+  }),
+  // v5: épicos entregues passam a contar. O histórico guarda as últimas entregas: é o ponto de partida.
+  5: (s) => ({
+    ...s, version: 6,
+    stats: { ...(s.stats as object), epics: Array.isArray(s.history) ? s.history.filter((t: { complexity?: unknown }) => t?.complexity === 'epic').length : 0 },
   }),
 };
 
@@ -76,7 +82,7 @@ export function parseSave(text: string): GameState {
   const s = data as unknown as GameState;
   if (!['relaxed', 'normal', 'hard'].includes(s.difficulty)) throw new Error('state.difficulty');
   if (![0, 1, 2, 4, 8].includes(s.speed)) s.speed = 1;
-  if (!Number.isInteger(s.level) || s.level < 0 || s.level > 6) throw new Error('state.level');
+  if (!Number.isInteger(s.level) || s.level < 0 || s.level > MAX_PLAYABLE) throw new Error('state.level');
   if (!['idle', 'work', 'study', 'rest', 'sleep', 'leisure'].includes(s.activity)) s.activity = 'idle';
   s.skills = strings(s.skills, (id) => !!SKILL[id]);
   s.courses = strings(s.courses, (id) => !!SKILL[id]);

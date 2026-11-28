@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LuCircleCheck, LuCircleX, LuGraduationCap, LuSiren } from 'react-icons/lu';
 import { CHALLENGE } from '../data/challenges';
+import { ACHIEVEMENTS } from '../data/achievements';
 import { CAREER } from '../data/career';
 import { CERT } from '../data/certifications';
 import { EVENT } from '../data/events';
@@ -160,8 +161,8 @@ export function Celebration() {
     return (
       <Modal title={tr(['De estagiário a Sênior II!', 'From intern to Senior II!'])}>
         <div className="party">🏆</div>
-        <p>{tr([`${g.character.name}, você concluiu a jornada desta versão. A ${g.character.company} já pode começar a sair do papel.`, `${g.character.name}, you completed this version’s journey. ${g.character.company} can start taking shape.`])}</p>
-        <p>{Math.floor(g.time / 1440) + 1} {tr(['dias', 'days'])} · {g.stats.completed} {tr(['entregas', 'deliveries'])} · ★ {averageRating(g).toFixed(2)} · {g.achievements.length}/13 🏅</p>
+        <p>{tr([`${g.character.name}, você chegou a Sênior II. A carreira continua: Especialista ABAP e Arquiteto SAP pedem épicos, certificações de topo e domínio do ABAP moderno.`, `${g.character.name}, you reached Senior II. The career goes on: ABAP Specialist and SAP Architect call for epics, top certifications and modern ABAP mastery.`])}</p>
+        <p>{Math.floor(g.time / 1440) + 1} {tr(['dias', 'days'])} · {g.stats.completed} {tr(['entregas', 'deliveries'])} · ★ {averageRating(g).toFixed(2)} · {g.achievements.length}/{ACHIEVEMENTS.length} 🏅</p>
         <Button kind="good" onClick={() => { setSeen(g.level); act((s) => { s.goalSeen = true; }); }}>{tr(['Continuar jogando', 'Keep playing'])}</Button>
       </Modal>
     );

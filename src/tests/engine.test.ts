@@ -11,7 +11,7 @@ import { TICKET_TEMPLATES, TEMPLATE } from '../data/tickets';
 import { EVENT, EVENT_LIST } from '../data/events';
 import { SKILLS, SKILL } from '../data/skills';
 import { ACHIEVEMENTS } from '../data/achievements';
-import { CAREER } from '../data/career';
+import { CAREER, MAX_PLAYABLE } from '../data/career';
 import { CHALLENGE_LIST } from '../data/challenges';
 import { autoplay, hero } from './bot';
 
@@ -20,7 +20,7 @@ const game = (seed = 42, tutorial = false) => createGame(hero, 'normal', seed, t
 test('conteúdo mínimo e referências válidas', () => {
   assert.ok(TICKET_TEMPLATES.length >= 25);
   assert.ok(EVENT_LIST.length >= 20);
-  assert.equal(ACHIEVEMENTS.length, 13);
+  assert.equal(ACHIEVEMENTS.length, 16);
   assert.equal(CAREER.length, 12);
   for (const t of TICKET_TEMPLATES) for (const s of t.skills) assert.ok(SKILL[s], `${t.id}: ${s}`);
   for (const s of SKILLS) for (const r of s.requires) assert.ok(SKILL[r], `${s.id}: ${r}`);
@@ -223,10 +223,15 @@ test('save: ida e volta, validação e migração', () => {
   assert.deepEqual(m4.subscriptions, ['gym']); assert.deepEqual(m4.cooldowns, { delivery: 10 }); assert.deepEqual(m4.boosts, {});
 });
 
-test('balanceamento: um jogador razoável chega a Sênior II', () => {
+test('balanceamento: um jogador razoável chega a Arquiteto, no ritmo planejado', () => {
   for (const seed of [1, 2, 3, 4, 5]) {
     const r = autoplay(seed);
-    assert.equal(r.state.level, 6, `semente ${seed} parou no nível ${r.state.level}`);
+    assert.equal(r.state.level, MAX_PLAYABLE, `semente ${seed} parou no nível ${r.state.level}`);
+    const day = (level: number) => r.milestones.find((m) => m.level === level)!.day;
+    // Os seis primeiros cargos não mudaram com C1; os novos vêm a cada ~12 dias.
+    assert.ok(day(6) <= 44, `semente ${seed}: Sênior II no dia ${day(6)}`);
+    assert.ok(day(7) >= 52 && day(7) <= 66, `semente ${seed}: Especialista no dia ${day(7)}`);
+    assert.ok(day(8) >= 64 && day(8) <= 76, `semente ${seed}: Arquiteto no dia ${day(8)}`);
   }
 });
 
