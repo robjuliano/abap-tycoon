@@ -17,7 +17,10 @@ Produção: https://abap.epikolabs.com.br — cada push na `main` que passa nos 
 - Constantes de balanceamento ficam em `src/config/balance.ts`; conteúdo (chamados, eventos, habilidades, desafios, conquistas) em `src/data/`.
 - Mudou o formato de `GameState`? Suba `SAVE_VERSION` e escreva a migração em `src/services/save.ts`. Saves de jogadores nunca podem quebrar.
 - O ranking (`scripts/ranking.mjs`, `scripts/serve.mjs`) é o servidor de produção: não mude o formato do `ranking.json` sem migração.
-- O jogo é independente, sem afiliação com a SAP SE: não use marcas, logos nem textos oficiais da SAP.
+- O jogo é independente, sem afiliação com a SAP SE (o aviso fica na tela Como jogar). O conteúdo busca ser fiel à vida real de um dev ABAP, com estes limites:
+  - Pode: nomes técnicos de uso comum como referência (ABAP, CDS, RAP, EML, AMDP, OData, Fiori, BTP, S/4HANA, ECC, ATC, ABAP Cloud, clean core), transações e comandos da linguagem.
+  - Não pode: logos, cores ou identidade visual da SAP; nomes ou códigos oficiais de certificações (como C_ABAPD); trechos copiados de documentação, cursos, provas ou notícias oficiais; sugerir parceria ou endosso.
+  - Certificações do jogo têm nomes próprios (ex.: "Desenvolvedor ABAP Associado") e questões originais. Notícias do mercado são parafraseadas, nunca copiadas.
 
 ## Como entregar
 
