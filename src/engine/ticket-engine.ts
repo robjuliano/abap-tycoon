@@ -2,6 +2,7 @@ import { APPROACH, COMPANY_BONUS_SHARE, DETECTION, DIFFICULTY, LATE, OFFERS, PHA
 import {
   BUSINESS_MODULES, CLIENTS, NAMES_BR, NAMES_INTL, QUOTES, ROLES, SUBJECTS_BY_MODULE, TEMPLATE, TICKET_TEMPLATES, TUTORIAL_TICKET, TWISTS,
 } from '../data/tickets';
+import { SUBSCRIPTION } from '../data/services';
 import type { Approach, GameState, TestLevel, Ticket, TicketTemplate } from '../types';
 import { clamp, pick, random } from '../utils/rng';
 import { transact } from './economy-engine';
@@ -42,7 +43,9 @@ export function createTicket(s: GameState, tpl: TicketTemplate, freelance = fals
   const jitter = tutorial ? 1 : 0.9 + random(s) * 0.2;
   // Clientes internacionais pagam melhor quanto melhor o inglês; negociação aumenta qualquer valor.
   const foreign = client.international ? 0.9 + a.english / 150 : 1;
-  const reward = Math.round(base.reward * twist.reward * jitter * diff.reward * foreign * (1 + a.negotiation / 250) / 10) * 10;
+  // Com contador, o freelance rende mais (impostos em dia).
+  const taxes = freelance ? 1 + s.subscriptions.reduce((sum, id) => sum + (SUBSCRIPTION[id]?.freelanceBonus ?? 0), 0) : 1;
+  const reward = Math.round(base.reward * twist.reward * jitter * diff.reward * foreign * taxes * (1 + a.negotiation / 250) / 10) * 10;
   const effort = Math.round(tpl.effort * twist.effort * jitter * 10) / 10;
   const days = tutorial ? 10 : Math.max(2, Math.round(base.days * twist.days * diff.deadline * (freelance ? 0.9 : 1) * (1 + a.leadership / 300)));
   return {

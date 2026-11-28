@@ -1,6 +1,7 @@
 import { DIFFICULTY, ECONOMY } from '../config/balance';
 import { CERTIFICATIONS } from '../data/career';
 import { GEAR } from '../data/equipment';
+import { CONSUMABLE, SUBSCRIPTION } from '../data/services';
 import { SKILL } from '../data/skills';
 import type { GameState, L } from '../types';
 import { clamp } from '../utils/rng';
@@ -21,6 +22,8 @@ export function monthlyExpenses(s: GameState) {
   const upkeep = s.equipment.reduce((sum, id) => sum + (GEAR[id]?.upkeep ?? 0), 0);
   return Math.round((living + upkeep) * DIFFICULTY[s.difficulty].expenses);
 }
+/** Soma das assinaturas ativas (cobradas todo dia de pagamento). */
+export const subscriptionCost = (s: GameState) => s.subscriptions.reduce((sum, id) => sum + (SUBSCRIPTION[id]?.price ?? 0), 0);
 export function payday(s: GameState) {
   transact(s, salary(s), ['Salário', 'Salary']);
   const recent = s.history.slice(0, 6);
@@ -28,6 +31,7 @@ export function payday(s: GameState) {
     transact(s, salary(s) * 0.2, ['Bônus de desempenho', 'Performance bonus']);
   }
   transact(s, -monthlyExpenses(s), ['Despesas do mês', 'Monthly expenses']);
+  if (s.subscriptions.length) transact(s, -subscriptionCost(s), ['Assinaturas', 'Subscriptions']);
   notify(s, join('Dia de pagamento: salário e despesas processados.', 'Payday: salary and expenses processed.'), 'info', 'buy');
 }
 /** Rede de segurança: dívidas nunca travam a partida. */
@@ -64,4 +68,42 @@ export function takeExam(s: GameState, id: string, correct: number, total: numbe
     notify(s, join(`Certificação conquistada: ${c.name[0]}!`, `Certification earned: ${c.name[1]}!`), 'good', 'promo');
   } else notify(s, join('Não foi desta vez. Você pode refazer a prova.', 'Not this time. You can retake the exam.'), 'bad', 'error');
   return passed;
+}
+
+/** Por que não dá para usar o consumível agora (ou null se dá). */
+export function consumableBlock(s: GameState, id: string): L | null {
+  const c = CONSUMABLE[id];
+  if (!c) return ['Item desconhecido', 'Unknown item'];
+  const wait = (s.cooldowns[id] ?? 0) - s.time;
+  if (wait > 0) return [`Disponível em ${Math.ceil(wait / 60)}h`, `Available in ${Math.ceil(wait / 60)}h`];
+  if (c.noTicket && s.ticket) return ['Termine o chamado antes', 'Finish your ticket first'];
+  if (s.money < c.price) return ['Dinheiro insuficiente', 'Not enough money'];
+  return null;
+}
+export function useConsumable(s: GameState, id: string): boolean {
+  const c = CONSUMABLE[id];
+  if (!c || consumableBlock(s, id)) return false;
+  transact(s, -c.price, c.name);
+  if (c.energy) s.energy = clamp(s.energy + c.energy);
+  if (c.stress) s.stress = clamp(s.stress + c.stress);
+  if (c.busy) s.busyUntil = Math.max(s.busyUntil, s.time + c.busy);
+  if (c.boost) s.boosts[c.boost.id] = s.time + c.boost.hours * 60;
+  s.cooldowns[id] = s.time + c.cooldown * 60;
+  notify(s, join(`${c.name[0]}: ${c.benefit[0]}`, `${c.name[1]}: ${c.benefit[1]}`), 'good', 'buy');
+  return true;
+}
+/** Assina: cobra o primeiro mês agora; os seguintes vêm no dia de pagamento. */
+export function subscribe(s: GameState, id: string): boolean {
+  const sub = SUBSCRIPTION[id];
+  if (!sub || s.subscriptions.includes(id) || s.money < sub.price) return false;
+  s.subscriptions.push(id);
+  transact(s, -sub.price, sub.name);
+  notify(s, join(`Assinatura ativa: ${sub.name[0]}.`, `Subscription active: ${sub.name[1]}.`), 'good', 'buy');
+  return true;
+}
+export function unsubscribe(s: GameState, id: string): boolean {
+  if (!s.subscriptions.includes(id)) return false;
+  s.subscriptions = s.subscriptions.filter((x) => x !== id);
+  notify(s, join(`Assinatura cancelada: ${SUBSCRIPTION[id]!.name[0]}.`, `Subscription cancelled: ${SUBSCRIPTION[id]!.name[1]}.`), 'info');
+  return true;
 }

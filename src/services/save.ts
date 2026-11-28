@@ -2,6 +2,7 @@ import { SAVE_VERSION, createGame, newRunId } from '../engine/game-engine';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { EVENT } from '../data/events';
 import { GEAR } from '../data/equipment';
+import { BOOSTS, CONSUMABLE, SUBSCRIPTION } from '../data/services';
 import { SKILL } from '../data/skills';
 import { TEMPLATE } from '../data/tickets';
 import type { GameState } from '../types';
@@ -17,6 +18,8 @@ export const MIGRATIONS: Record<number, (s: Json) => Json> = {
   1: ({ coffee, ...s }) => ({ ...s, version: 2, coffeeToday: typeof coffee === 'number' ? coffee : 0, seenChallenges: [], recentEvents: [], salaryBonus: 0 }),
   // v2: sem ranking. O dia da última promoção não foi guardado; usa o dia atual (nunca melhora a marca real).
   2: (s) => ({ ...s, version: 3, runId: newRunId(), levelDay: typeof s.time === 'number' ? Math.floor(s.time / 1440) + 1 : 1 }),
+  // v3: loja sem consumíveis nem assinaturas.
+  3: (s) => ({ ...s, version: 4, subscriptions: [], cooldowns: {}, boosts: {} }),
 };
 
 export function serialize(state: GameState): string {
@@ -72,6 +75,11 @@ export function parseSave(text: string): GameState {
   s.skills = strings(s.skills, (id) => !!SKILL[id]);
   s.courses = strings(s.courses, (id) => !!SKILL[id]);
   s.equipment = strings(s.equipment, (id) => !!GEAR[id]);
+  s.subscriptions = strings(s.subscriptions, (id) => !!SUBSCRIPTION[id]);
+  const times = (v: Record<string, number>, known: (id: string) => boolean) =>
+    Object.fromEntries(Object.entries(v).filter(([id, t]) => known(id) && Number.isFinite(t)));
+  s.cooldowns = times(s.cooldowns, (id) => !!CONSUMABLE[id]);
+  s.boosts = times(s.boosts, (id) => !!BOOSTS[id]);
   s.certifications = strings(s.certifications);
   s.achievements = strings(s.achievements, (id) => ACHIEVEMENTS.some((a) => a.id === id));
   s.recentEvents = strings(s.recentEvents);

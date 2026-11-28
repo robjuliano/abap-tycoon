@@ -2,6 +2,7 @@ import { CHALLENGES, COFFEE, ECONOMY, STUDY_HOURS } from '../config/balance';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { CAREER, CERTIFICATIONS, MAX_PLAYABLE } from '../data/career';
 import { GEAR, type EquipmentEffect } from '../data/equipment';
+import { BOOSTS, SUBSCRIPTION, type ServiceEffect } from '../data/services';
 import { SKILL } from '../data/skills';
 import type { Attr, Attributes, GameState, L } from '../types';
 import { clamp } from '../utils/rng';
@@ -9,10 +10,18 @@ import { join, notify } from './feedback';
 
 export function gear(s: GameState): Required<EquipmentEffect> {
   const total = { productivity: 0, quality: 0, speed: 0, workStress: 0, restEnergy: 0, workEnergy: 0 };
-  for (const id of s.equipment) {
-    for (const [k, v] of Object.entries(GEAR[id]?.effect ?? {})) total[k as keyof typeof total] += v as number;
+  for (const effect of activeEffects(s)) {
+    for (const [k, v] of Object.entries(effect)) if (k in total) total[k as keyof typeof total] += v as number;
   }
   return total;
+}
+/** Efeitos ativos agora: equipamentos, assinaturas e efeitos temporários que não acabaram. */
+export function activeEffects(s: GameState): ServiceEffect[] {
+  return [
+    ...s.equipment.map((id) => GEAR[id]?.effect ?? {}),
+    ...s.subscriptions.map((id) => SUBSCRIPTION[id]?.effect ?? {}),
+    ...Object.entries(s.boosts).filter(([, until]) => until > s.time).map(([id]) => BOOSTS[id]?.effect ?? {}),
+  ];
 }
 
 /** Atributos efetivos: base + habilidades + equipamentos. */
@@ -25,6 +34,7 @@ export function attributes(s: GameState): Attributes {
   a.productivity += g.productivity;
   a.quality += g.quality;
   for (const id of s.equipment) for (const [k, v] of Object.entries(GEAR[id]?.bonus ?? {})) a[k as Attr] += v as number;
+  for (const id of s.subscriptions) for (const [k, v] of Object.entries(SUBSCRIPTION[id]?.bonus ?? {})) a[k as Attr] += v as number;
   for (const k of Object.keys(a) as Attr[]) a[k] = clamp(Math.round(a[k] * 10) / 10);
   return a;
 }
@@ -42,7 +52,8 @@ export const coursePrice = (id: string) => ECONOMY.coursePrice[SKILL[id]!.tier]!
 export function studyRate(s: GameState, id: string) {
   const a = attributes(s);
   const docs = SKILL[id]?.branch === 'modern' ? a.english / 100 : a.english / 250;
-  return (1 + docs) * (s.courses.includes(id) ? ECONOMY.courseMultiplier : 1) * energyFactor(s);
+  const extra = activeEffects(s).reduce((sum, e) => sum + (e.study ?? 0) + (SKILL[id]?.branch === 'modern' ? e.modernStudy ?? 0 : 0), 0);
+  return (1 + docs) * (1 + extra) * (s.courses.includes(id) ? ECONOMY.courseMultiplier : 1) * energyFactor(s);
 }
 export function progressStudy(s: GameState, hours: number) {
   const id = s.studying;
