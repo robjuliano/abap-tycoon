@@ -21,8 +21,8 @@ export function TicketsPanel() {
           const tpl = TEMPLATE[t.templateId]!;
           return (
             <article key={t.uid} className="card">
-              <small style={{ color: COMPLEXITY[t.complexity][1] }}>{tr(COMPLEXITY[t.complexity][0])} · {tpl.module} · {n.twist}{t.freelance && ' · 💼 Freelance'}</small>
-              <b>{n.title}</b><small>{t.client}{t.international ? ' 🌎' : ''}</small><p>{n.description}</p>
+              <small style={{ color: COMPLEXITY[t.complexity][1] }}>{tr(COMPLEXITY[t.complexity][0])}{n.module && ` · ${n.module}`} · {n.twist}{t.freelance && ' · 💼 Freelance'}</small>
+              <b>{n.title}</b><small>{t.client}{n.sector && ` · ${n.sector}`}{t.international ? ' 🌎' : ''}</small><p>{n.description}</p>{n.requester && <p className="quote">“{n.quote}” <small>— {n.requester}</small></p>}
               <dl className="facts">
                 <dt>{tr(['Prazo', 'Deadline'])}</dt><dd>{t.deadlineDays} {tr(['dias', 'days'])}</dd>
                 <dt>{tr(['Esforço estimado', 'Estimated effort'])}</dt><dd>~{t.effort}h</dd>
