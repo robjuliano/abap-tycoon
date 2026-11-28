@@ -93,6 +93,7 @@ export function HelpPanel() {
     ['Estude habilidades para desbloquear chamados maiores. Cursos aceleram.', 'Study skills to unlock bigger tickets. Courses speed it up.'],
     ['Compre equipamentos: eles aparecem no escritório e melhoram atributos.', 'Buy equipment: it shows up in your office and boosts stats.'],
     ['Objetivo: chegar a ABAP Sênior II. Peça promoção no painel Carreira.', 'Goal: reach Senior ABAP II. Request promotions in the Career panel.'],
+    ['Existe um ranking geral online: ele aparece pelo botão Ranking geral na tela inicial e no painel Carreira, e ordena por cargo mais alto e, no empate, por menos dias de carreira.', 'There is an online global ranking: it is available via the Global ranking button on the title screen and in the Career panel, and sorts by highest rank and, on a tie, fewest career days.'],
     ['Atalhos: espaço pausa; 1, 2, 3, 4 = 1x, 2x, 4x, 8x; Esc fecha painéis. O tempo para enquanto um painel está aberto.', 'Shortcuts: space pauses; 1–4 = 1x–8x; Esc closes panels. Time stops while a panel is open.'],
     ['Objetos clicáveis: computador, estante, café, sofá, planta, relógio, janela e porta.', 'Clickable objects: computer, shelf, coffee, sofa, plant, clock, window and door.'],
   ];
