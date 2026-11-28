@@ -5,13 +5,14 @@ import { advanceTutorial } from '../engine/tutorial';
 import { virtualMinutes } from '../engine/time-engine';
 import { audio } from '../services/audio';
 import { setAnalyticsEnabled, track } from '../services/analytics';
+import { closeOffice, officeAfterChange, openOffice } from '../services/office';
 import { submitRanking } from '../services/ranking';
 import { loadGame, parseSave, saveGame, storage, SAVE_KEY } from '../services/save';
 import type { Character, Difficulty, GameState, Lang, Notice, Speed } from '../types';
 import { createStore } from './create-store';
 
 export type Screen = 'title' | 'new' | 'game';
-export type Panel = 'tickets' | 'study' | 'shop' | 'career' | 'skills' | 'finance' | 'achievements' | 'settings' | 'help' | 'credits' | 'rest' | 'ranking' | null;
+export type Panel = 'tickets' | 'study' | 'shop' | 'career' | 'skills' | 'finance' | 'achievements' | 'settings' | 'help' | 'credits' | 'rest' | 'ranking' | 'office' | null;
 export interface Settings { lang: Lang; music: number; sfx: number; ambience: number; secondsPerDay: number; autosave: boolean; stats: boolean }
 
 const SETTINGS_KEY = 'abap-tycoon:settings';
@@ -85,7 +86,14 @@ export function act<R>(fn: (draft: GameState) => R): R | undefined {
   flushNotices(draft);
   if (store.get().settings.autosave) save();
   if (draft.level > current.level) { report(draft, true); track({ kind: 'level', level: draft.level }); }
+  officeAfterChange(current, draft);
+  if (draft.office !== current.office) connectOffice();
   return result;
+}
+
+/** Liga (ou desliga) o escritório compartilhado do jogo aberto. */
+function connectOffice() {
+  void openOffice(() => store.get().game, () => act((s) => { s.office = null; }));
 }
 
 function enter(game: GameState) {
@@ -95,6 +103,7 @@ function enter(game: GameState) {
   save();
   // Reenvia ao continuar: cobre envios que falharam e saves anteriores ao ranking.
   report(game, false);
+  connectOffice();
 }
 export function newGame(character: Character, difficulty: Difficulty, tutorial: boolean) {
   enter(createGame(character, difficulty, Date.now() | 0, tutorial));
@@ -110,10 +119,12 @@ export function importGame(text: string) {
 }
 export function deleteSave() {
   storage.remove(SAVE_KEY);
+  closeOffice();
   store.set({ game: null, screen: 'title', panel: null, hasSave: false });
 }
 export function quitToTitle() {
   save();
+  closeOffice();
   store.set({ screen: 'title', panel: null, challenge: null, exam: null });
 }
 export function updateSettings(patch: Partial<Settings>) {
@@ -136,6 +147,7 @@ export function frame(realSeconds: number) {
   tick(draft, minutes);
   store.set({ game: draft });
   flushNotices(draft);
+  officeAfterChange(game, draft);
   // Os dias de carreira continuam contando no ranking enquanto a pessoa joga (no máximo um envio por minuto).
   if (draft.level >= 1 && careerDay(draft) !== careerDay(game) && Date.now() - lastDayReport > 60_000) { lastDayReport = Date.now(); report(draft, false); }
   sinceSave += realSeconds;
