@@ -22,7 +22,10 @@ export function validateEntry(body) {
   if (!DIFFICULTIES.includes(difficulty)) return 'dificuldade inválida';
   if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) return 'cargo inválido';
   if (!Number.isInteger(day) || day < MIN_DAYS[level] || day > 100_000) return 'dia inválido';
-  return { id, name, company, difficulty, level, day };
+  // Dias de carreira até agora (continua contando depois de chegar ao cargo). Saves antigos não mandam: vale o próprio dia.
+  const played = body.played ?? day;
+  if (!Number.isInteger(played) || played < day || played > 100_000) return 'dias de carreira inválidos';
+  return { id, name, company, difficulty, level, day, played };
 }
 
 /** Cargo mais alto primeiro; empate: quem chegou em menos dias, depois quem chegou antes. */
@@ -40,6 +43,8 @@ export class Ranking {
     try {
       const saved = JSON.parse(await readFile(this.file, 'utf8'));
       this.entries = Array.isArray(saved) ? saved : [];
+      // Migração: entradas gravadas antes de `played` existir ficam com os dias em que chegaram ao cargo.
+      for (const e of this.entries) if (!Number.isInteger(e.played)) e.played = e.day;
     } catch { this.entries = []; }
     return this.entries;
   }
@@ -52,8 +57,9 @@ export class Ranking {
   }
 
   /**
-   * Cria ou atualiza a entrada da carreira. Só troca se o cargo subiu, ou se no mesmo cargo
-   * o dia é menor (não deixa uma carreira piorar a própria marca). Devolve a posição (1 = primeiro).
+   * Cria ou atualiza a entrada da carreira. Só troca a marca se o cargo subiu, ou se no mesmo cargo
+   * o dia é menor (não deixa uma carreira piorar a própria marca). `played` (dias de carreira) sempre
+   * acompanha o jogo e não entra na ordem. Devolve a posição (1 = primeiro).
    */
   submit(entry, now = new Date()) {
     const run = this.queue.then(async () => {
@@ -63,6 +69,8 @@ export class Ranking {
       if (!record) { record = { ...entry, at: now.toISOString() }; entries.push(record); }
       else if (better) Object.assign(record, entry, { at: now.toISOString() });
       else Object.assign(record, { name: entry.name, company: entry.company });
+      // Os dias de carreira só aumentam, mesmo quando a marca (cargo e dia) não muda.
+      record.played = Math.max(record.played ?? record.day, entry.played ?? entry.day);
       entries.sort(compare);
       entries.length = Math.min(entries.length, KEEP);
       const position = entries.indexOf(record) + 1 || null;

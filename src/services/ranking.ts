@@ -1,7 +1,9 @@
+import { careerDay } from '../engine/game-engine';
 import type { Difficulty, GameState } from '../types';
 
 /** Uma linha pública do ranking geral (ver scripts/ranking.mjs). */
-export interface RankRow { name: string; company: string; difficulty: Difficulty; level: number; day: number; at: string }
+/** `day`: dia em que chegou ao cargo (decide a posição). `played`: dias de carreira até agora (só informativo). */
+export interface RankRow { name: string; company: string; difficulty: Difficulty; level: number; day: number; played: number; at: string }
 export interface RankView { total: number; top: RankRow[]; me: (RankRow & { position: number }) | null; position?: number | null }
 
 const API = '/api/ranking';
@@ -22,7 +24,7 @@ export async function submitRanking(s: GameState): Promise<number | null> {
     const res = await fetch(API, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: s.runId, name: s.character.name, company: s.character.company, difficulty: s.difficulty, level: s.level, day: s.levelDay }),
+      body: JSON.stringify({ id: s.runId, name: s.character.name, company: s.character.company, difficulty: s.difficulty, level: s.level, day: s.levelDay, played: Math.max(s.levelDay, careerDay(s)) }),
     });
     if (!res.ok) return null;
     return ((await res.json()) as RankView).position ?? null;
