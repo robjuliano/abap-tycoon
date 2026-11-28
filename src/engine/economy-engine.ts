@@ -1,12 +1,12 @@
-import { DIFFICULTY, ECONOMY } from '../config/balance';
-import { CERTIFICATIONS } from '../data/career';
+import { DIFFICULTY, ECONOMY, EXAM } from '../config/balance';
+import { CERT } from '../data/certifications';
 import { GEAR } from '../data/equipment';
 import { CONSUMABLE, SUBSCRIPTION } from '../data/services';
 import { SKILL } from '../data/skills';
 import type { GameState, L } from '../types';
 import { clamp } from '../utils/rng';
 import { join, notify } from './feedback';
-import { averageRating, certificationBlock, coursePrice } from './progression-engine';
+import { averageRating, certificationBlock, coursePrice, examPrice } from './progression-engine';
 
 export function transact(s: GameState, amount: number, label: L) {
   if (!amount) return;
@@ -57,16 +57,25 @@ export function buyCourse(s: GameState, id: string): boolean {
   return true;
 }
 /** A prova usa desafios técnicos: a interface chama isto com o número de acertos. */
+/** Acertos mínimos para passar. */
+export const examPassMark = (total: number) => Math.ceil(total * EXAM.passShare);
 export function takeExam(s: GameState, id: string, correct: number, total: number): boolean {
-  const c = CERTIFICATIONS.find((x) => x.id === id);
-  if (!c || certificationBlock(s, id)) return false;
-  transact(s, -c.price, join(`Prova: ${c.name[0]}`, `Exam: ${c.name[1]}`));
-  const passed = correct >= Math.ceil(total * 0.66);
+  const c = CERT[id];
+  if (!c || total <= 0 || certificationBlock(s, id)) return false;
+  transact(s, -examPrice(s, id), join(`Prova: ${c.name[0]}`, `Exam: ${c.name[1]}`));
+  const passed = correct >= examPassMark(total);
   if (passed) {
     s.certifications.push(id);
+    delete s.examFails[id];
     s.xp += c.xp;
-    notify(s, join(`Certificação conquistada: ${c.name[0]}!`, `Certification earned: ${c.name[1]}!`), 'good', 'promo');
-  } else notify(s, join('Não foi desta vez. Você pode refazer a prova.', 'Not this time. You can retake the exam.'), 'bad', 'error');
+    notify(s, join(`Certificação conquistada: ${c.name[0]}! (${correct}/${total})`, `Certification earned: ${c.name[1]}! (${correct}/${total})`), 'good', 'promo');
+  } else {
+    s.examFails[id] = s.time;
+    notify(s, join(
+      `Reprovado: ${correct}/${total} (mínimo ${examPassMark(total)}). Nova tentativa em ${EXAM.retryDays} dias, pela metade do preço.`,
+      `Failed: ${correct}/${total} (pass mark ${examPassMark(total)}). Retake in ${EXAM.retryDays} days at half price.`,
+    ), 'bad', 'error');
+  }
   return passed;
 }
 

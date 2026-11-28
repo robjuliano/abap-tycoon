@@ -1,8 +1,8 @@
-import { CHALLENGES, COFFEE, COLLAPSE, LEISURE_COST_PER_HOUR, OVERTIME, START, TIME, VITALS } from '../config/balance';
+import { CHALLENGES, COFFEE, EXAM, COLLAPSE, LEISURE_COST_PER_HOUR, OVERTIME, START, TIME, VITALS } from '../config/balance';
+import { CERT } from '../data/certifications';
 import { CHALLENGE, CHALLENGE_LIST } from '../data/challenges';
 import { TUTORIAL_TICKET } from '../data/tickets';
 import type { ActivityKind, AnimName, Character, Difficulty, GameState } from '../types';
-import { SKILLS } from '../data/skills';
 import type { Challenge } from '../types';
 import { clamp, pick, random } from '../utils/rng';
 import { payday, rescue, transact } from './economy-engine';
@@ -13,7 +13,7 @@ import { createTicket, progressPipeline, progressWork, refreshOffers } from './t
 import { calendar, DAY } from './time-engine';
 import { advanceTutorial } from './tutorial';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** Id aleatório da carreira para o ranking (não usa a semente: não pode ser previsível). */
 export function newRunId(): string {
@@ -29,7 +29,7 @@ export function createGame(character: Character, difficulty: Difficulty = 'norma
     base: { ...START.attributes, abap: START.attributes.abap - 3 }, // a habilidade inicial soma +3
     salaryBonus: 0, activity: 'idle', resume: 'idle', overnight: false, busyUntil: 0, collapsed: false, emote: null,
     coffeeToday: 0, coffeeUntil: 0, focusUntil: 0, wateredDay: 0,
-    skills: [...START.skills], studying: null, study: {}, courses: [], certifications: [], equipment: [], subscriptions: [], cooldowns: {}, boosts: {},
+    skills: [...START.skills], studying: null, study: {}, courses: [], certifications: [], examFails: {}, equipment: [], subscriptions: [], cooldowns: {}, boosts: {},
     offers: [], ticket: null, history: [], pendingEvent: null, eventResult: null, lastEventAt: 0, recentEvents: [],
     challengeDay: 1, challengesToday: 0, seenChallenges: [],
     stats: { completed: 0, ratingSum: 0, zeroDefect: 0, dumps: 0, performance: 0, cleancore: 0, challenges: 0, transports: 0, incidents: 0, coffees: 0, earned: 0, spent: 0 },
@@ -107,16 +107,13 @@ export function drawChallenge(s: GameState): string | null {
 export const challengeTier = (level: number): Challenge['tier'] => (level < 2 ? 1 : level < 4 ? 2 : 3);
 export const challengePool = (s: GameState) => CHALLENGE_LIST.filter((c) => c.tier <= challengeTier(s.level));
 
-const MODERN_SKILLS = new Set(SKILLS.filter((k) => k.branch === 'modern').map((k) => k.id));
 /** Questões que podem cair na prova de cada certificação (só múltipla escolha). */
 export function examPool(certId: string): Challenge[] {
-  const choice = CHALLENGE_LIST.filter((c) => c.kind === 'choice');
-  if (certId === 'found') return choice.filter((c) => c.tier === 1);
-  if (certId === 'assoc') return choice.filter((c) => c.tier === 2);
-  return choice.filter((c) => c.tags.some((t) => MODERN_SKILLS.has(t)));
+  const cert = CERT[certId];
+  return cert ? CHALLENGE_LIST.filter((c) => c.kind === 'choice' && cert.pool(c)) : [];
 }
 /** Sorteia as questões da prova (sem repetir), seguindo a semente. */
-export function drawExam(s: GameState, certId: string, count: number = CHALLENGES.examQuestions): string[] {
+export function drawExam(s: GameState, certId: string, count: number = EXAM.questions): string[] {
   const pool = examPool(certId).map((c) => c.id);
   const out: string[] = [];
   while (out.length < count && pool.length) out.push(pool.splice(Math.floor(random(s) * pool.length), 1)[0]!);

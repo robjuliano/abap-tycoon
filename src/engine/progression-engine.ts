@@ -1,6 +1,7 @@
-import { CHALLENGES, COFFEE, ECONOMY, STUDY_HOURS } from '../config/balance';
+import { CHALLENGES, COFFEE, ECONOMY, EXAM, STUDY_HOURS } from '../config/balance';
 import { ACHIEVEMENTS } from '../data/achievements';
-import { CAREER, CERTIFICATIONS, MAX_PLAYABLE } from '../data/career';
+import { CAREER, MAX_PLAYABLE } from '../data/career';
+import { CERT } from '../data/certifications';
 import { GEAR, type EquipmentEffect } from '../data/equipment';
 import { BOOSTS, SUBSCRIPTION, type ServiceEffect } from '../data/services';
 import { SKILL } from '../data/skills';
@@ -103,11 +104,25 @@ export function promote(s: GameState): boolean {
   return true;
 }
 
+/** Preço da prova: a nova tentativa depois de uma reprovação sai pela metade. */
+export const examPrice = (s: GameState, id: string) =>
+  Math.round((CERT[id]?.price ?? 0) * (s.examFails[id] !== undefined ? EXAM.retryPriceShare : 1));
+/** Minuto a partir do qual a prova pode ser refeita (0 se nunca reprovou). */
+export const examRetryAt = (s: GameState, id: string) =>
+  s.examFails[id] !== undefined ? s.examFails[id]! + EXAM.retryDays * 1440 : 0;
+
 export function certificationBlock(s: GameState, id: string): L | null {
-  const c = CERTIFICATIONS.find((x) => x.id === id)!;
+  const c = CERT[id];
+  if (!c) return ['Certificação desconhecida', 'Unknown certification'];
   if (s.certifications.includes(id)) return ['Já conquistada', 'Already earned'];
+  const cert = c.requires.find((r) => !s.certifications.includes(r));
+  if (cert) return [`Requer ${CERT[cert]!.name[0]}`, `Requires ${CERT[cert]!.name[1]}`];
+  const skill = c.skills.find((k) => !s.skills.includes(k));
+  if (skill) return [`Requer a habilidade ${SKILL[skill]!.name[0]}`, `Requires the ${SKILL[skill]!.name[1]} skill`];
   if (attributes(s).abap < c.abap) return [`Requer ABAP ${c.abap}`, `Requires ABAP ${c.abap}`];
-  if (s.money < c.price) return ['Dinheiro insuficiente', 'Not enough money'];
+  const wait = Math.ceil((examRetryAt(s, id) - s.time) / 1440);
+  if (wait > 0) return [`Nova tentativa em ${wait} dia(s)`, `Retake in ${wait} day(s)`];
+  if (s.money < examPrice(s, id)) return ['Dinheiro insuficiente', 'Not enough money'];
   return null;
 }
 

@@ -88,4 +88,6 @@ export const ECONOMY = {
 export const STUDY_HOURS = [0, 5, 10, 16, 24];
 
 export const EVENTS = { hourlyChance: 0.035, minGapHours: 18, fridayChance: 0.35 };
-export const CHALLENGES = { perDay: 3, xp: 30, focusHours: 6, focusBoost: 1.15, knownChance: 0.7, examQuestions: 3 };
+export const CHALLENGES = { perDay: 3, xp: 30, focusHours: 6, focusBoost: 1.15, knownChance: 0.7 };
+/** Provas de certificação: 10 questões, aprovação com 70%, nova tentativa 7 dias depois pela metade do preço. */
+export const EXAM = { questions: 10, passShare: 0.7, retryDays: 7, retryPriceShare: 0.5, freelanceBonusPerCert: 0.04 };

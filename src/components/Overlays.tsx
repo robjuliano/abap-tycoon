@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { LuCircleCheck, LuCircleX, LuGraduationCap, LuSiren } from 'react-icons/lu';
 import { CHALLENGE } from '../data/challenges';
-import { CERTIFICATIONS, CAREER } from '../data/career';
+import { CAREER } from '../data/career';
+import { CERT } from '../data/certifications';
 import { EVENT } from '../data/events';
 import { SKILL } from '../data/skills';
 import { takeExam } from '../engine/economy-engine';
@@ -124,7 +125,7 @@ export function ExamModal() {
   const n = answers.length;
   const finish = (all: boolean[]) => { act((s) => takeExam(s, certId, all.filter(Boolean).length, ids.length)); setAnswers([]); store.set({ exam: null }); };
   return (
-    <Modal title={`${tr(CERTIFICATIONS.find((c) => c.id === certId)!.name)} (${n + 1}/${ids.length})`} icon={<LuGraduationCap />}>
+    <Modal title={`${tr(CERT[certId]!.name)} (${n + 1}/${ids.length})`} icon={<LuGraduationCap />}>
       <Question key={ids[n]} id={ids[n]!} nextLabel={n + 1 < ids.length ? tr(['Próxima', 'Next']) : tr(['Ver resultado', 'See result'])}
         onAnswer={(ok) => (n + 1 < ids.length ? setAnswers([...answers, ok]) : finish([...answers, ok]))} />
     </Modal>

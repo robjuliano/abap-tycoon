@@ -1,4 +1,5 @@
 import { COMPANY_BONUS_SHARE, TICKETS } from '../../config/balance';
+import { CERT } from '../../data/certifications';
 import { SKILL } from '../../data/skills';
 import { TEMPLATE, TICKET_TEMPLATES } from '../../data/tickets';
 import { acceptTicket, bugProbability, isEligible, payout, refuseTicket } from '../../engine/ticket-engine';
@@ -21,7 +22,7 @@ export function TicketsPanel() {
           const tpl = TEMPLATE[t.templateId]!;
           return (
             <article key={t.uid} className="card">
-              <small style={{ color: COMPLEXITY[t.complexity][1] }}>{tr(COMPLEXITY[t.complexity][0])}{n.module && ` · ${n.module}`} · {n.twist}{t.freelance && ' · 💼 Freelance'}</small>
+              <small style={{ color: COMPLEXITY[t.complexity][1] }}>{tr(COMPLEXITY[t.complexity][0])}{n.module && ` · ${n.module}`} · {n.twist}{t.freelance && ' · 💼 Freelance'}{tpl.cert && ` · 🎓 ${tr(CERT[tpl.cert]!.name)}`}</small>
               <b>{n.title}</b><small>{t.client}{n.sector && ` · ${n.sector}`}{t.international ? ' 🌎' : ''}</small><p>{n.description}</p>{n.requester && <p className="quote">“{n.quote}” <small>— {n.requester}</small></p>}
               <dl className="facts">
                 <dt>{tr(['Prazo', 'Deadline'])}</dt><dd>{t.deadlineDays} {tr(['dias', 'days'])}</dd>
@@ -46,6 +47,7 @@ export function TicketsPanel() {
       <div className="flex flex-wrap gap-2">
         {locked.map((t) => {
           const miss = t.skills.filter((s) => !g.skills.includes(s)).map((s) => tr(SKILL[s]!.name));
+          if (t.cert && !g.certifications.includes(t.cert)) miss.push(`🎓 ${tr(CERT[t.cert]!.name)}`);
           if (g.reputation < TICKETS[t.complexity].minRep) miss.push(`${tr(['reputação', 'reputation'])} ${TICKETS[t.complexity].minRep}`);
           return <span key={t.id} className="tag">🔒 {tr(t.title)} <small>({miss.join(', ')})</small></span>;
         })}

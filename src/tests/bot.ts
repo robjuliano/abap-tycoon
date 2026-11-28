@@ -8,7 +8,8 @@ import { virtualMinutes, calendar } from '../engine/time-engine';
 import { EVENT } from '../data/events';
 import { SKILLS } from '../data/skills';
 import { EQUIPMENT } from '../data/equipment';
-import { CAREER, CERTIFICATIONS } from '../data/career';
+import { CAREER } from '../data/career';
+import { CERTIFICATIONS } from '../data/certifications';
 import type { GameState } from '../types';
 
 export const hero = { name: 'Bot', company: 'EpikoLabs', skin: 1, hair: 0, hairStyle: 0, shirt: 0 };
@@ -42,7 +43,7 @@ export function autoplay(seed: number, maxDays = 150) {
     const certs = CAREER[s.level + 1]?.req?.certs ?? 0;
     if (s.certifications.length < certs) {
       const c = CERTIFICATIONS.find((x) => !certificationBlock(s, x.id) && s.money > x.price + 300);
-      if (c) takeExam(s, c.id, 3, 3);
+      if (c) takeExam(s, c.id, 10, 10);
     }
     const next = SKILLS.filter((k) => canLearn(s, k.id) && k.branch !== 'functional').sort((a, b) => studyNeed(a.id) - studyNeed(b.id))[0];
     const needCourse = s.courses.length < (CAREER[s.level + 1]?.req?.courses ?? 0);

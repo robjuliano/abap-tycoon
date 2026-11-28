@@ -187,8 +187,8 @@ test('promoção exige requisitos; certificação exige nota', () => {
   assert.ok(canPromote(s) && promote(s));
   assert.equal(s.level, 1);
   s.base.abap = 40; s.money = 5000;
-  assert.equal(takeExam(s, 'found', 0, 3), false);
-  assert.ok(takeExam(s, 'found', 2, 3));
+  assert.equal(takeExam(s, 'dev1', 6, 10), false);
+  assert.equal(takeExam(s, 'dev1', 7, 10), false, 'espera 7 dias'); s.time += 7 * 1440; assert.ok(takeExam(s, 'dev1', 7, 10));
 });
 
 test('save: ida e volta, validação e migração', () => {
@@ -215,7 +215,7 @@ test('save: ida e volta, validação e migração', () => {
   const v3 = JSON.parse(serialize(s)); v3.version = 3; v3.state.version = 3;
   delete v3.state.subscriptions; delete v3.state.cooldowns; delete v3.state.boosts;
   const m3 = parseSave(JSON.stringify(v3));
-  assert.equal(m3.version, 4); assert.deepEqual(m3.subscriptions, []); assert.deepEqual(m3.cooldowns, {}); assert.deepEqual(m3.boosts, {});
+  assert.equal(m3.version, SAVE_VERSION); assert.deepEqual(m3.subscriptions, []); assert.deepEqual(m3.cooldowns, {}); assert.deepEqual(m3.boosts, {});
   assert.equal(m3.money, s.money); assert.deepEqual(m3.equipment, s.equipment);
   // Ids desconhecidos (de uma versão futura ou editados à mão) são descartados, não quebram o save.
   const odd = JSON.parse(serialize(s)); odd.state.subscriptions = ['gym', 'nada']; odd.state.cooldowns = { delivery: 10, x: 5 }; odd.state.boosts = { rested: 'z' };
