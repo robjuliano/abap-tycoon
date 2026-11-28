@@ -1,0 +1,71 @@
+# Toda segunda às 9h (Brasília), Claude escolhe UMA melhoria pequena e abre um PR para revisão.
+# Nada vai ao ar sem o seu merge. Também dá para disparar na mão na aba Actions ("Run workflow"),
+# opcionalmente com um foco ("balanceamento", "novos chamados", "desafios", "bugs"...).
+name: Melhoria semanal
+
+on:
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+    inputs:
+      foco:
+        description: 'Foco desta rodada (opcional)'
+        required: false
+        default: ''
+
+concurrency:
+  group: melhoria-semanal
+  cancel-in-progress: false
+
+jobs:
+  melhoria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Já existe PR semanal aberto?
+        id: aberto
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "n=$(gh pr list --label melhoria-semanal --state open --json number --jq length)" >> "$GITHUB_OUTPUT"
+      - name: Relatório de balanceamento
+        if: steps.aberto.outputs.n == '0'
+        run: npm run --silent balance > /tmp/balance.txt 2>&1 || true
+      - uses: anthropics/claude-code-action@v1
+        if: steps.aberto.outputs.n == '0'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --max-turns 80
+            --allowedTools "Bash(npm test),Bash(npm run typecheck),Bash(npm run balance),Bash(npm run build),Bash(git checkout -b:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin:*),Bash(gh pr create:*),Bash(gh issue list:*),Bash(gh pr list:*)"
+          prompt: |
+            Você é o mantenedor do ABAP Tycoon neste repositório (${{ github.repository }}). Leia o CLAUDE.md antes de tudo.
+
+            Tarefa desta semana: escolha UMA melhoria pequena e de alto valor para os jogadores, implemente, prove e abra um PR.
+            Foco pedido: "${{ inputs.foco }}" (se vazio, escolha você).
+
+            Fontes para decidir:
+            - Relatório do jogador automático em /tmp/balance.txt (ritmo das promoções; o alvo é chegar a Sênior II de forma desafiadora, sem travar).
+            - Issues abertas (`gh issue list`): bugs e pedidos de jogadores têm prioridade.
+            - PRs recentes (`gh pr list --state all --limit 10`): não repita o que já foi feito ou recusado.
+            - O próprio código e conteúdo em src/data/ (chamados, eventos, desafios ABAP: corrija erros técnicos de ABAP, varie o conteúdo).
+
+            Regras:
+            - Uma mudança focada. Nada de refatoração ampla, dependências novas, mudanças em .github/ ou no CLAUDE.md.
+            - `npm run typecheck` e `npm test` precisam passar. Se mexer em balanceamento, rode `npm run balance` antes e depois.
+            - Crie a branch `melhoria/<data>-<tema-curto>`, faça commit e push, e abra o PR com
+              `gh pr create --base main --label melhoria-semanal --title "..." --body "..."`.
+              No corpo: o que mudou, por quê (com a evidência), e a saída resumida dos testes.
+            - Se não encontrar nada que valha a pena, não abra PR e explique o motivo no resumo final.
