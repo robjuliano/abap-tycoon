@@ -26,6 +26,8 @@ export interface TicketTemplate {
   subjects?: L[];
   /** Só aparece para quem tem esta certificação. */
   cert?: string;
+  /** Cargo mínimo para o chamado aparecer. */
+  minLevel?: number;
 }
 
 export type TicketStage =
@@ -218,6 +220,8 @@ export interface GameState {
     completed: number; ratingSum: number; zeroDefect: number; dumps: number;
     performance: number; cleancore: number; challenges: number; transports: number;
     incidents: number; coffees: number; earned: number; spent: number;
+    /** Chamados épicos entregues (requisito dos cargos 8 e 9). */
+    epics: number;
   };
   ledger: { day: number; label: L; amount: number }[];
   achievements: string[];

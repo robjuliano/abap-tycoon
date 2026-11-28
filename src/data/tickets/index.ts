@@ -7,6 +7,8 @@ const t = (
 ): TicketTemplate => ({ id, complexity, effort, module, skills: skills ? skills.split(',') : [], title, description, criteria, tags });
 
 const certified = (cert: string, tpl: TicketTemplate): TicketTemplate => ({ ...tpl, cert });
+/** Chamados de arquitetura: só para Especialista em diante. */
+const senior = (tpl: TicketTemplate): TicketTemplate => ({ ...tpl, minLevel: 7 });
 
 /** Para criar um chamado novo basta acrescentar uma linha aqui. */
 export const TUTORIAL_TICKET = t('hello', 'easy', 2.5, 'BC', '',
@@ -225,6 +227,20 @@ export const TICKET_TEMPLATES: TicketTemplate[] = [
   certified('integ1', t('apigateway', 'advanced', 22, '*', 'odata,webservices',
     ['APIs para parceiros', 'Partner APIs'], ['Expor {x} como API segura para os parceiros do cliente, com monitoramento.', 'Expose {x} as a secure API for the client’s partners, with monitoring.'],
     [['Autenticação configurada', 'Authentication configured'], ['Limites de uso definidos', 'Usage limits defined'], ['Erros monitorados', 'Errors monitored']])),
+
+  // Arquitetura: Especialista e Arquiteto.
+  senior(t('legacyredesign', 'epic', 34, '*', 'oo,cleanabap',
+    ['Redesenho de legado', 'Legacy redesign'], ['O programa de {x} tem 15 mil linhas e ninguém quer mexer. Desenhar e executar a nova estrutura sem parar a operação.', 'The {x} program has 15,000 lines and nobody wants to touch it. Design and roll out the new structure without stopping operations.'],
+    [['Módulos com responsabilidade única', 'Single-responsibility modules'], ['Testes cobrindo o fluxo principal', 'Tests covering the main flow'], ['Migração em etapas', 'Staged migration']], ['migration'])),
+  senior(t('scaleperf', 'epic', 32, '*', 'performance,cds',
+    ['Performance em escala', 'Performance at scale'], ['O volume de {x} vai triplicar com a nova filial. Garantir que tudo aguente antes da virada.', 'The {x} volume will triple with the new branch. Make sure everything holds before go-live.'],
+    [['Teste de carga com volume real', 'Load test with real volume'], ['Gargalos medidos e resolvidos', 'Bottlenecks measured and fixed'], ['Plano de contingência', 'Contingency plan']], ['performance'])),
+  senior(t('designauthority', 'advanced', 18, '*', 'projects,cleancore',
+    ['Comitê de arquitetura', 'Design authority'], ['Avaliar as propostas de extensão de {x} de três fornecedores e definir o padrão da empresa.', 'Review three vendors’ extension proposals for {x} and set the company standard.'],
+    [['Critérios publicados', 'Published criteria'], ['Decisões registradas com motivo', 'Decisions recorded with rationale']], ['cleancore'])),
+  senior(t('integrationmap', 'epic', 30, '*', 'odata,events',
+    ['Mapa de integrações', 'Integration map'], ['{x} conversa com onze sistemas por arquivos, RFC e e-mail. Desenhar a arquitetura-alvo orientada a eventos e APIs.', '{x} talks to eleven systems through files, RFC and e-mail. Design the target architecture around events and APIs.'],
+    [['Inventário de interfaces', 'Interface inventory'], ['Arquitetura-alvo aprovada', 'Target architecture approved'], ['Piloto em produção', 'Pilot in production']])),
 ];
 
 export const TEMPLATE: Record<string, TicketTemplate> = Object.fromEntries(

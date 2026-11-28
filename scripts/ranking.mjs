@@ -4,9 +4,9 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 
 export const KEEP = 2000;   // quantas carreiras ficam guardadas
 export const TOP = 20;      // quantas a tela mostra
-export const MAX_LEVEL = 6; // ABAP Sênior II, último cargo jogável
+export const MAX_LEVEL = 8; // Arquiteto SAP, último cargo jogável
 /** Dia mínimo de carreira para cada cargo (espelha `req.days` de src/data/career.ts; um teste confere). */
-export const MIN_DAYS = [1, 8, 13, 19, 26, 33, 42];
+export const MIN_DAYS = [1, 8, 13, 19, 26, 33, 42, 54, 66];
 const DIFFICULTIES = ['relaxed', 'normal', 'hard'];
 
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');

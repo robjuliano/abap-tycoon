@@ -112,6 +112,13 @@ function room(c: Ctx, v: SceneView, t: number, hour: number) {
     onWall(c, 'right', 0, 9, 108, 2, `hsl(${(t * 20) % 360} 85% 65%)`);
     onWall(c, 'right', 2.5, 0.8, 80, 3, '#5a3b2e'); box(c, 2.75, 0.05, 83, 0.3, 0.2, 12, '#ffd166');
   }
+  if (v.level >= 7) {
+    // Diagrama de arquitetura na parede: caixas ligadas por setas.
+    const frame = v.level >= 8 ? '#e0b04a' : '#5a3b2e';
+    onWall(c, 'right', 0.45, 1.75, 46, 32, frame); onWall(c, 'right', 0.55, 1.55, 48, 28, '#f7f9fc');
+    for (const [x, z, col] of [[0.65, 66, '#4cc9f0'], [1.3, 66, '#06d6a0'], [0.98, 52, '#ef476f']] as const) onWall(c, 'right', x, 0.42, z, 7, col);
+    onWall(c, 'right', 1.07, 0.23, 69, 1, '#2b2233'); onWall(c, 'right', 1.18, 0.04, 59, 7, '#2b2233');
+  }
   if (v.equipment.includes('ac')) { box(c, 3.6, 0, 88, 1.5, 0.35, 17, '#e8eef2'); onWall(c, 'right', 3.75, 1.2, 89, 2, '#5b6b7a');
     for (let i = 0; i < 3; i++) { const k = (t * 0.8 + i / 3) % 1; const [ax, ay] = iso(3.9 + i * 0.4, 0.5, 86 - k * 16); rect(c, ax, ay, 4, 1, `rgba(190,235,255,${0.7 * (1 - k)})`); } }
 }

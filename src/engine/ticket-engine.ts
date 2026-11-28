@@ -17,7 +17,7 @@ const WAIT_STAGES = ['QAS', 'UAT', 'PRD'];
 export const RECENT_TICKETS = 4;
 
 export const isEligible = (s: GameState, t: TicketTemplate) =>
-  t.skills.every((id) => s.skills.includes(id)) && s.reputation >= TICKETS[t.complexity].minRep && (!t.cert || s.certifications.includes(t.cert));
+  t.skills.every((id) => s.skills.includes(id)) && s.reputation >= TICKETS[t.complexity].minRep && (!t.cert || s.certifications.includes(t.cert)) && s.level >= (t.minLevel ?? 0);
 
 /** Monta a variação do chamado: tipo, módulo, assunto do módulo, quem pediu e a fala. */
 function variantOf(s: GameState, tpl: TicketTemplate, twist: (typeof TWISTS)[number], international: boolean): Ticket['variant'] {
@@ -277,6 +277,7 @@ export function completeTicket(s: GameState, t: Ticket) {
   s.base.communication += t.clarified ? 0.6 : 0.2;
   if (t.international) s.base.english += 0.5;
   s.stats.completed += 1;
+  if (t.complexity === 'epic') s.stats.epics += 1;
   s.stats.ratingSum += rating;
   s.stats.incidents += incidents;
   if (!incidents && !t.reworks) s.stats.zeroDefect += 1;

@@ -21,4 +21,7 @@ export const ACHIEVEMENTS: Def[] = [
   a('senior', 'ABAP Senior', 'Alcance o nível sênior.', 'Reach senior level.', (s) => s.level >= 5),
   a('coffee', 'Coffee Driven Development', 'Use a cafeteira 10 vezes.', 'Use the coffee machine 10 times.', (s) => s.equipment.includes('coffee') && s.stats.coffees >= 10),
   a('ecc', 'It Worked in ECC', 'Resolva uma incompatibilidade de migração.', 'Solve a migration incompatibility.', (s) => done(s, 'migration')),
+  a('specialist', 'Go-to Specialist', 'Chegue a Especialista ABAP.', 'Reach ABAP Specialist.', (s) => s.level >= 7),
+  a('architect', 'Big Picture', 'Chegue a Arquiteto SAP.', 'Reach SAP Architect.', (s) => s.level >= 8),
+  a('epics', 'Epic Builder', 'Entregue 5 chamados épicos.', 'Deliver 5 epic tickets.', (s) => s.stats.epics >= 5),
 ];
