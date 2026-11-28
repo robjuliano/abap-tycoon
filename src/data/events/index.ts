@@ -123,5 +123,17 @@ export const EVENT_LIST: GameEventDef[] = [
     k(['Palestrar', 'Give a talk'], 'communication', 25, { hours: 3, rep: 8, xp: 90, energy: -12 }, ['Plateia empolgada.', 'The crowd loved it.'], { hours: 3, rep: -1, stress: 15 }, ['A demo falhou ao vivo.', 'The live demo failed.']),
     c(['Ficar em casa', 'Stay home'], { energy: 8 }, ['Pantufas vencem.', 'Slippers win.']),
   ]),
+  // O nobreak da loja evita este evento.
+  ev('power', 5, ['Queda de energia', 'Power outage'], ['A luz piscou e o computador desligou. A última gravação foi há 40 minutos.', 'The lights flickered and the computer died. Your last save was 40 minutes ago.'], [
+    c(['Esperar a energia voltar', 'Wait for the power to come back'], { hours: 2, stress: 8 }, ['Voltou. O trabalho não salvo, não.', 'It came back. The unsaved work did not.']),
+    c(['Ir trabalhar na padaria com Wi-Fi', 'Work from the bakery with Wi-Fi'], { hours: 1, money: -45, energy: -5 }, ['Café, pão de queijo e VPN lenta.', 'Coffee, cheese bread and a slow VPN.']),
+    k(['Refazer de memória', 'Redo it from memory'], 'quality', 22, { hours: 0.5, xp: 25 }, ['Saiu até melhor da segunda vez.', 'It came out even better the second time.'], { hours: 1.5, bugs: 1, stress: 6 }, ['Esqueceu um IF importante.', 'You forgot an important IF.']),
+  ], { needsTicket: true }),
+  // Só para quem adotou o gato.
+  ev('catkeys', 6, ['O gato no teclado', 'The cat on the keyboard'], ['O gato atravessou o teclado e ativou alguma coisa. Na tela: “jjjjjjjjjjjjjjjj”.', 'The cat walked across the keyboard and activated something. On screen: “jjjjjjjjjjjjjjjj”.'], [
+    c(['Desfazer tudo com calma', 'Calmly undo everything'], { hours: 0.5, stress: -4 }, ['Nada grave. Ele ronrona orgulhoso.', 'Nothing serious. It purrs proudly.']),
+    c(['Fazer uma pausa para carinho', 'Take a petting break'], { hours: 1, stress: -12, energy: 6 }, ['Os dois ficaram mais calmos.', 'You both feel calmer.']),
+    k(['Conferir o que foi ativado', 'Check what got activated'], 'quality', 18, { xp: 20 }, ['Só um comentário novo no código. Mantido.', 'Just a new code comment. Kept.'], { bugs: 1, hours: 1 }, ['Ele apagou um ponto final. Dump à vista.', 'It deleted a period. A dump is coming.']),
+  ], { needsEquipment: 'cat' }),
 ];
 export const EVENT = Object.fromEntries(EVENT_LIST.map((e) => [e.id, e])) as Record<string, GameEventDef>;

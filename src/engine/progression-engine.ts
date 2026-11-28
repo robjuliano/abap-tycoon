@@ -24,6 +24,7 @@ export function attributes(s: GameState): Attributes {
   const g = gear(s);
   a.productivity += g.productivity;
   a.quality += g.quality;
+  for (const id of s.equipment) for (const [k, v] of Object.entries(GEAR[id]?.bonus ?? {})) a[k as Attr] += v as number;
   for (const k of Object.keys(a) as Attr[]) a[k] = clamp(Math.round(a[k] * 10) / 10);
   return a;
 }

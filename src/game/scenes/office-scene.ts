@@ -133,10 +133,12 @@ function furniture(c: Ctx, v: SceneView, t: number) {
   } else { box(c, 6.4, 0.45, 27, 0.25, 0.25, 8, '#e8eef2'); box(c, 6.75, 0.4, 27, 0.3, 0.3, 14, '#6b7280'); }
   // Mesa.
   const desk = has('desk') ? '#e8d5b5' : '#a8714a';
-  const leg = has('desk') ? '#3d4256' : '#6e442f';
+  const leg = has('standing') ? '#9aa3b5' : has('desk') ? '#3d4256' : '#6e442f';
   for (const [lx, ly] of [[2.7, 0.35], [5.15, 0.35], [2.7, 1.3], [5.15, 1.3]] as const) box(c, lx, ly, 0, 0.14, 0.14, 24, leg);
   if (has('desk')) box(c, 2.6, 0.3, 4, 0.1, 1.2, 18, leg);
   box(c, 2.5, 0.25, 24, 2.95, 1.3, 4, desk);
+  if (has('standing')) { box(c, 5.2, 1.45, 22, 0.25, 0.12, 3, '#2d3142'); const [px, py] = iso(5.3, 1.57, 24); rect(c, px, py, 2, 1, '#79c0ff'); }
+  if (has('nobreak')) { box(c, 4.75, 0.45, 0, 0.4, 0.45, 11, '#2b2f3a'); const [ux, uy] = iso(4.95, 0.9, 8); rect(c, ux, uy, 2, 2, Math.sin(t * 2) > -0.6 ? '#39d353' : '#145a27'); }
   // Monitores.
   const screen = (x: number, w: number) => {
     box(c, x + w / 2 - 0.08, 0.5, 28, 0.16, 0.12, 8, '#2d3142');
@@ -154,7 +156,13 @@ function furniture(c: Ctx, v: SceneView, t: number) {
   };
   screen(3.25, has('workstation') ? 1.3 : 1.05);
   if (has('monitor')) screen(has('workstation') ? 4.6 : 4.38, 0.75);
-  box(c, 3.5, 1.0, 28, 0.75, 0.3, 1.5, '#3a3f52'); box(c, 4.35, 1.05, 28, 0.15, 0.18, 1.5, '#3a3f52');
+  box(c, 3.5, 1.0, 28, 0.75, 0.3, 1.5, has('keyboard') ? '#1b1b24' : '#3a3f52'); box(c, 4.35, 1.05, 28, 0.15, 0.18, 1.5, '#3a3f52');
+  if (has('keyboard')) for (let i = 0; i < 5; i++) { const [kx, ky] = iso(3.58 + i * 0.13, 1.15, 29.5); rect(c, kx, ky, 3, 1, `hsl(${(t * 90 + i * 50) % 360} 90% 62%)`); }
+  if (has('headphones')) { box(c, 4.6, 0.7, 28, 0.28, 0.22, 2, '#1b1b24'); box(c, 4.62, 0.72, 30, 0.06, 0.18, 4, '#ef476f'); box(c, 4.8, 0.72, 30, 0.06, 0.18, 4, '#ef476f'); }
+  if (has('camkit')) {
+    box(c, 3.7, 0.47, 58, 0.24, 0.1, 3, '#1b1b24'); const [wx, wy] = iso(3.82, 0.57, 59.5); rect(c, wx, wy, 2, 2, '#79c0ff');
+    box(c, 3.05, 1.2, 28, 0.08, 0.08, 12, '#333842'); box(c, 2.99, 1.14, 40, 0.2, 0.2, 6, '#5a6070');
+  }
   if (has('laptop')) { box(c, 2.65, 0.85, 28, 0.55, 0.45, 1.5, '#aab2c0'); box(c, 2.65, 0.82, 29, 0.55, 0.05, 13, '#c5ccd8'); }
   else { box(c, 2.65, 0.55, 28, 0.3, 0.3, 2, '#2d2d35'); box(c, 2.77, 0.67, 30, 0.06, 0.06, 16, '#2d2d35'); box(c, 2.67, 0.6, 44, 0.4, 0.35, 6, '#f2b134'); }
   if (has('ssd')) { box(c, 5.0, 1.15, 28, 0.3, 0.22, 3, '#1f6f78'); const [lx, ly] = iso(5.2, 1.37, 30); rect(c, lx, ly, 1, 1, '#7ee787'); }
@@ -165,6 +173,22 @@ function furniture(c: Ctx, v: SceneView, t: number) {
   else if (Math.sin(t * 5) > 0) { const [lx, ly] = iso(5.75, 1.26, 18); rect(c, lx, ly, 2, 2, '#7ee787'); }
   if (has('fiber')) { box(c, 7.9, 0.15, 45, 0.55, 0.25, 6, '#f5f7fa'); for (let i = 0; i < 3; i++) { const [lx, ly] = iso(8.0 + i * 0.14, 0.4, 48); rect(c, lx, ly, 1, 1, Math.sin(t * 7 + i * 2) > 0 ? '#39d353' : '#145a27'); } }
 }
+/** Itens da segunda leva da loja fora da mesa. */
+function extras(c: Ctx, v: SceneView, t: number) {
+  const has = (id: string) => v.equipment.includes(id);
+  if (has('fridge')) {
+    box(c, 0.05, 2.55, 0, 0.6, 0.6, 20, '#e8eef2'); box(c, 0.66, 2.62, 5, 0.03, 0.08, 11, '#9aa3b5');
+    box(c, 0.15, 2.65, 20, 0.2, 0.16, 4, '#ffd166'); box(c, 0.4, 2.7, 20, 0.14, 0.14, 6, '#ef476f');
+  }
+  if (has('plants')) {
+    const pot = (x: number, y: number, z: number, n: number) => {
+      box(c, x, y, z, 0.3, 0.3, 6, '#c9663f');
+      const [px, py] = iso(x + 0.15, y + 0.15, z + 6);
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI - Math.PI; const sway = Math.sin(t * 1.1 + i) * 0.8; rect(c, px + Math.cos(a) * 5 + sway - 2, py + Math.sin(a) * 6 - 2, 4, 3, i % 2 ? '#3f9b5b' : '#6fd07a'); }
+    };
+    pot(0.15, 0.65, 68, 6); pot(0.35, 4.1, 0, 8); pot(6.75, 0.5, 27, 5);
+  }
+}
 function onShelf(c: Ctx, x: number, y: number, z: number) { poly(c, [iso(x, y, z), iso(x, y + 1.5, z), iso(x, y + 1.5, z + 15), iso(x, y, z + 15)], '#4e2f22'); }
 
 function chair(c: Ctx, ergonomic: boolean, back: boolean) {
@@ -172,9 +196,18 @@ function chair(c: Ctx, ergonomic: boolean, back: boolean) {
   if (!back) { box(c, 3.55, 2.05, 0, 0.12, 0.12, 12, '#333'); box(c, 3.3, 1.8, 11, 0.7, 0.65, 4, col); }
   else { box(c, 3.1, 1.85, 13, 0.14, 0.55, ergonomic ? 28 : 18, col); if (ergonomic) box(c, 3.08, 1.9, 42, 0.16, 0.45, 7, '#24566f'); }
 }
-function sofa(c: Ctx) {
+function sofa(c: Ctx, catTime?: number) {
   box(c, 0.1, 4.7, 0, 0.4, 2.8, 28, '#6d4c8d'); box(c, 0.45, 4.7, 0, 1.2, 2.8, 12, '#8463a8');
   box(c, 0.45, 4.6, 0, 1.2, 0.3, 19, '#6d4c8d'); box(c, 0.45, 7.3, 0, 1.2, 0.3, 19, '#6d4c8d'); box(c, 0.6, 4.95, 12, 0.7, 0.6, 5, '#f2b134');
+  if (catTime !== undefined) {
+    // Gato dormindo na ponta do sofá, abanando o rabo.
+    const fur = '#f2a65a';
+    const [tx, ty] = iso(0.95, 6.45, 14);
+    for (let i = 0; i < 5; i++) rect(c, tx - i * 2, ty + Math.sin(catTime * 3 + i * 0.6) * (i * 0.6), 3, 2, fur);
+    box(c, 0.75, 6.4, 12, 0.38, 0.55, 5, fur); box(c, 0.8, 6.5, 17, 0.28, 0.12, 0.5, '#c97b3a'); box(c, 0.8, 6.72, 17, 0.28, 0.1, 0.5, '#c97b3a');
+    box(c, 0.8, 6.95, 12, 0.3, 0.26, 7, fur);
+    const [ex, ey] = iso(0.86, 7.05, 19); rect(c, ex, ey, 2, 3, fur); const [fx, fy] = iso(1.02, 7.12, 19); rect(c, fx, fy, 2, 3, fur);
+  }
 }
 function plant(c: Ctx, t: number, stage: number, watered: boolean) {
   box(c, 7.5, 5.7, 0, 0.6, 0.6, 14, '#c9663f');
@@ -223,6 +256,7 @@ export function drawOffice(c: Ctx, v: SceneView, t: number, hover: Hotspot | nul
   c.imageSmoothingEnabled = false;
   room(c, v, t, hour);
   furniture(c, v, t);
+  extras(c, v, t);
   const atDesk = ['type', 'work', 'study', 'incident', 'idle', 'tired'].includes(v.anim);
   const onSofa = v.anim === 'sleep' || v.anim === 'rest';
   chair(c, v.equipment.includes('chair'), false);
@@ -230,10 +264,10 @@ export function drawOffice(c: Ctx, v: SceneView, t: number, hover: Hotspot | nul
     chair(c, v.equipment.includes('chair'), true);
     const [x, y] = iso(3.8, 2.0, 5);
     drawCharacter(c, v.character, v.anim, t, x, y, 1);
-    sofa(c);
+    sofa(c, v.equipment.includes('cat') ? t : undefined);
   } else {
     chair(c, v.equipment.includes('chair'), true);
-    sofa(c);
+    sofa(c, v.equipment.includes('cat') ? t : undefined);
     if (onSofa) { const [x, y] = iso(1.1, 6.1, 13); drawCharacter(c, v.character, v.anim, t, x, y, 1); }
     else if (v.anim === 'coffee') { const [x, y] = iso(6.2, 1.9); drawCharacter(c, v.character, v.anim, t, x, y, 1); }
     else if (v.anim === 'walk') {
