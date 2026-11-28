@@ -190,6 +190,12 @@ export interface GameState {
   courses: string[];
   certifications: string[];
   equipment: string[];
+  /** Assinaturas mensais ativas (src/data/services). */
+  subscriptions: string[];
+  /** Consumível → minuto em que pode ser comprado de novo. */
+  cooldowns: Record<string, number>;
+  /** Efeito temporário → minuto em que acaba. */
+  boosts: Record<string, number>;
   offers: Ticket[];
   ticket: Ticket | null;
   history: Ticket[];

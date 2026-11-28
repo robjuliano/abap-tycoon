@@ -1,5 +1,6 @@
 import { DIFFICULTY, EVENTS } from '../config/balance';
 import { blockedEvents } from '../data/equipment';
+import { SUBSCRIPTION } from '../data/services';
 import { EVENT, EVENT_LIST, FRIDAY_EVENT } from '../data/events';
 import type { EventChoice, GameState } from '../types';
 import { clamp, random } from '../utils/rng';
@@ -11,7 +12,7 @@ import { calendar, DAY } from './time-engine';
 const busyStage = (s: GameState) => !!s.ticket && ['ANALYSIS', 'DEVELOPMENT', 'UNIT_TEST'].includes(s.ticket.stage);
 
 export function eligibleEvents(s: GameState) {
-  const blocked = blockedEvents(s.equipment);
+  const blocked = new Set([...blockedEvents(s.equipment), ...s.subscriptions.flatMap((id) => SUBSCRIPTION[id]?.blocks ?? [])]);
   return EVENT_LIST.filter((e) => e.weight > 0 && !s.recentEvents.includes(e.id) && !blocked.has(e.id)
     && (!e.needsTicket || busyStage(s)) && s.level >= (e.minLevel ?? 0) && (!e.needsEquipment || s.equipment.includes(e.needsEquipment)));
 }

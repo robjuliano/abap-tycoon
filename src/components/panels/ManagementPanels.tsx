@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { COFFEE, LEISURE_COST_PER_HOUR } from '../../config/balance';
 import { ACHIEVEMENTS } from '../../data/achievements';
 import { CAREER, CERTIFICATIONS, MAX_PLAYABLE } from '../../data/career';
 import { CHALLENGE_LIST } from '../../data/challenges';
 import { EQUIPMENT } from '../../data/equipment';
-import { buyEquipment, monthlyExpenses, salary } from '../../engine/economy-engine';
+import { BOOSTS, CONSUMABLES, SUBSCRIPTIONS } from '../../data/services';
+import { buyEquipment, consumableBlock, monthlyExpenses, salary, subscribe, subscriptionCost, unsubscribe, useConsumable } from '../../engine/economy-engine';
 import { drinkCoffee, setActivity } from '../../engine/game-engine';
 import { averageRating, certificationBlock, promote, promotionRequirements } from '../../engine/progression-engine';
 import { calendar } from '../../engine/time-engine';
@@ -43,17 +45,46 @@ export function ShopPanel() {
   const { tr, money } = useI18n();
   const g = useStore().game!;
   const icons: Record<string, string> = { ssd: '💾', monitor: '🖥️', ram: '🧠', fiber: '📶', coffee: '☕', chair: '🪑', desk: '🗄️', ac: '❄️', laptop: '💻', workstation: '🚀', plants: '🪴', keyboard: '⌨️', headphones: '🎧', cat: '🐈', camkit: '🎥', nobreak: '🔋', fridge: '🧃', standing: '🧍' };
+  const [tab, setTab] = useState<'gear' | 'now' | 'monthly'>('gear');
+  const tabs: ['gear' | 'now' | 'monthly', L][] = [['gear', ['🖥️ Equipamentos', '🖥️ Equipment']], ['now', ['🍕 Consumíveis', '🍕 Consumables']], ['monthly', ['📅 Assinaturas', '📅 Subscriptions']]];
+  const active = Object.entries(g.boosts).filter(([, until]) => until > g.time);
   return (
     <>
-      <p className="note">{tr(['Saldo', 'Balance'])}: <b>{money(g.money)}</b></p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {EQUIPMENT.map((e) => {
+      <div className="flex flex-wrap items-center gap-2">
+        {tabs.map(([id, name]) => <Button key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)}>{tr(name)}</Button>)}
+        <span className="note ml-auto">{tr(['Saldo', 'Balance'])}: <b>{money(g.money)}</b>{g.subscriptions.length > 0 && <> · {tr(['Assinaturas', 'Subscriptions'])}: <b>{money(subscriptionCost(g))}</b>/{tr(['mês', 'mo'])}</>}</span>
+      </div>
+      {active.length > 0 && <p className="note">{active.map(([id, until]) => `✨ ${tr(BOOSTS[id]!.name)} (${Math.ceil((until - g.time) / 60)}h)`).join(' · ')}</p>}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {tab === 'gear' && EQUIPMENT.map((e) => {
           const owned = g.equipment.includes(e.id);
           return (
             <article key={e.id} className={`card ${owned ? 'owned' : ''}`}>
               <b>{icons[e.id]} {tr(e.name)}</b><p>{tr(e.benefit)}</p>
               <small>{e.upkeep ? `${tr(['Custo mensal', 'Monthly cost'])} ${money(e.upkeep)}` : tr(['Sem custo mensal', 'No monthly cost'])}</small>
               <Button kind="good" disabled={owned || g.money < e.price} onClick={() => act((s) => buyEquipment(s, e.id))}>{owned ? tr(['Instalado ✓', 'Installed ✓']) : money(e.price)}</Button>
+            </article>
+          );
+        })}
+        {tab === 'now' && CONSUMABLES.map((c) => {
+          const block = consumableBlock(g, c.id);
+          return (
+            <article key={c.id} className="card">
+              <b>{c.icon} {tr(c.name)}</b><p>{tr(c.benefit)}</p>
+              <small>{block ? tr(block) : tr(['Disponível', 'Available'])}</small>
+              <Button kind="good" disabled={!!block} onClick={() => act((s) => useConsumable(s, c.id))}>{money(c.price)}</Button>
+            </article>
+          );
+        })}
+        {tab === 'monthly' && SUBSCRIPTIONS.map((sub) => {
+          const on = g.subscriptions.includes(sub.id);
+          return (
+            <article key={sub.id} className={`card ${on ? 'owned' : ''}`}>
+              <b>{sub.icon} {tr(sub.name)}</b><p>{tr(sub.benefit)}</p>
+              <small>{money(sub.price)}/{tr(['mês', 'month'])} · {tr(['cobrado ao assinar e no dia de pagamento', 'charged on signup and on payday'])}</small>
+              {on
+                ? <Button kind="ghost" onClick={() => act((s) => unsubscribe(s, sub.id))}>{tr(['Cancelar assinatura', 'Cancel subscription'])}</Button>
+                : <Button kind="good" disabled={g.money < sub.price} onClick={() => act((s) => subscribe(s, sub.id))}>{tr(['Assinar', 'Subscribe'])} · {money(sub.price)}</Button>}
             </article>
           );
         })}

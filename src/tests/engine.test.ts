@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, skipTutorial, drinkCoffee, drawChallenge, answerChallenge, setActivity, study, tick, challengesLeft } from '../engine/game-engine';
+import { SAVE_VERSION, createGame, skipTutorial, drinkCoffee, drawChallenge, answerChallenge, setActivity, study, tick, challengesLeft } from '../engine/game-engine';
 import { acceptTicket, createTicket, startTest, transport, uatApproved, incidentRisk, completeTicket, abandonTicket } from '../engine/ticket-engine';
 import { buyEquipment, payday, rescue, monthlyExpenses, salary, takeExam } from '../engine/economy-engine';
 import { resolveEvent, triggerEvent, successChance, eligibleEvents } from '../engine/event-engine';
@@ -205,12 +205,22 @@ test('save: ida e volta, validação e migração', () => {
   old.version = 1; old.state.version = 1; old.state.coffee = 2;
   delete old.state.coffeeToday; delete old.state.seenChallenges; delete old.state.recentEvents; delete old.state.salaryBonus;
   const migrated = parseSave(JSON.stringify(old));
-  assert.equal(migrated.version, 3); assert.equal(migrated.coffeeToday, 2);
+  assert.equal(migrated.version, SAVE_VERSION); assert.equal(migrated.coffeeToday, 2);
   assert.match(migrated.runId, /^[a-f0-9]{32}$/);
   // v2 → v3: ganha id de ranking; o dia do cargo vira o dia atual.
   const v2 = JSON.parse(serialize(s)); v2.version = 2; delete v2.state.runId; delete v2.state.levelDay;
   const m2 = parseSave(JSON.stringify(v2));
   assert.match(m2.runId, /^[a-f0-9]{32}$/); assert.notEqual(m2.runId, s.runId); assert.equal(m2.levelDay, Math.floor(s.time / 1440) + 1);
+  // v3 → v4: loja ganha consumíveis e assinaturas; nada some do save antigo.
+  const v3 = JSON.parse(serialize(s)); v3.version = 3; v3.state.version = 3;
+  delete v3.state.subscriptions; delete v3.state.cooldowns; delete v3.state.boosts;
+  const m3 = parseSave(JSON.stringify(v3));
+  assert.equal(m3.version, 4); assert.deepEqual(m3.subscriptions, []); assert.deepEqual(m3.cooldowns, {}); assert.deepEqual(m3.boosts, {});
+  assert.equal(m3.money, s.money); assert.deepEqual(m3.equipment, s.equipment);
+  // Ids desconhecidos (de uma versão futura ou editados à mão) são descartados, não quebram o save.
+  const odd = JSON.parse(serialize(s)); odd.state.subscriptions = ['gym', 'nada']; odd.state.cooldowns = { delivery: 10, x: 5 }; odd.state.boosts = { rested: 'z' };
+  const m4 = parseSave(JSON.stringify(odd));
+  assert.deepEqual(m4.subscriptions, ['gym']); assert.deepEqual(m4.cooldowns, { delivery: 10 }); assert.deepEqual(m4.boosts, {});
 });
 
 test('balanceamento: um jogador razoável chega a Sênior II', () => {
