@@ -1,6 +1,7 @@
 import { SAVE_VERSION, createGame, newRunId } from '../engine/game-engine';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { EVENT } from '../data/events';
+import { CERT, LEGACY_CERTS } from '../data/certifications';
 import { GEAR } from '../data/equipment';
 import { BOOSTS, CONSUMABLE, SUBSCRIPTION } from '../data/services';
 import { SKILL } from '../data/skills';
@@ -20,6 +21,11 @@ export const MIGRATIONS: Record<number, (s: Json) => Json> = {
   2: (s) => ({ ...s, version: 3, runId: newRunId(), levelDay: typeof s.time === 'number' ? Math.floor(s.time / 1440) + 1 : 1 }),
   // v3: loja sem consumíveis nem assinaturas.
   3: (s) => ({ ...s, version: 4, subscriptions: [], cooldowns: {}, boosts: {} }),
+  // v4: três certificações avulsas viram trilhas; ninguém perde o que conquistou.
+  4: (s) => ({
+    ...s, version: 5, examFails: {},
+    certifications: Array.isArray(s.certifications) ? [...new Set(s.certifications.map((id: unknown) => LEGACY_CERTS[String(id)] ?? id))] : [],
+  }),
 };
 
 export function serialize(state: GameState): string {
@@ -80,7 +86,8 @@ export function parseSave(text: string): GameState {
     Object.fromEntries(Object.entries(v).filter(([id, t]) => known(id) && Number.isFinite(t)));
   s.cooldowns = times(s.cooldowns, (id) => !!CONSUMABLE[id]);
   s.boosts = times(s.boosts, (id) => !!BOOSTS[id]);
-  s.certifications = strings(s.certifications);
+  s.certifications = strings(s.certifications, (id) => !!CERT[id]);
+  s.examFails = Object.fromEntries(Object.entries(s.examFails).filter(([id, t]) => !!CERT[id] && Number.isFinite(t)));
   s.achievements = strings(s.achievements, (id) => ACHIEVEMENTS.some((a) => a.id === id));
   s.recentEvents = strings(s.recentEvents);
   s.study = Object.fromEntries(Object.entries(s.study).filter(([id, v]) => !!SKILL[id] && Number.isFinite(v)));

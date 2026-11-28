@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHALLENGE, CHALLENGE_LIST } from '../data/challenges';
-import { CERTIFICATIONS } from '../data/career';
+import { CERTIFICATIONS } from '../data/certifications';
 import { SKILL } from '../data/skills';
 import { challengePool, challengeTier, createGame, drawChallenge, drawExam, examPool } from '../engine/game-engine';
 import { hero } from './bot';
@@ -72,8 +72,8 @@ test('desafios: sorteio não repete até esgotar e prefere o que já foi estudad
 
 test('provas: cada certificação tem questões suficientes e o sorteio segue a semente', () => {
   for (const c of CERTIFICATIONS) assert.ok(examPool(c.id).length >= 20, `${c.id}: ${examPool(c.id).length}`);
-  const a = drawExam(game(), 'cloud', 10);
-  const b = drawExam(game(), 'cloud', 10);
+  const a = drawExam(game(), 'cloud1', 10);
+  const b = drawExam(game(), 'cloud1', 10);
   assert.deepEqual(a, b);
   assert.equal(new Set(a).size, 10);
   for (const id of a) assert.equal(CHALLENGE[id]!.kind, 'choice');

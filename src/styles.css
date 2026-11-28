@@ -42,6 +42,7 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: blink 1.4s steps(2) infinite; }
   .card { display: flex; flex-direction: column; gap: 7px; background: var(--panel2); border: 2px solid var(--ink); border-radius: 12px; padding: 12px; box-shadow: inset 0 1px 0 #ffffff12; }
   .card .quote { font-style: italic; opacity: .85; font-size: 12px; margin: 0; } .card .quote small { font-style: normal; opacity: .8; }
+  .track { margin-top: 6px; } .track .track-name { display: block; opacity: .75; font-weight: 600; margin-bottom: 2px; }
   .card.owned { border-color: var(--accent); }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; padding: 2px 0; }
   .row span { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }

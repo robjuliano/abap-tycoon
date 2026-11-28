@@ -6,6 +6,8 @@ const t = (
   title: L, description: L, criteria: L[], tags: Tag[] = [],
 ): TicketTemplate => ({ id, complexity, effort, module, skills: skills ? skills.split(',') : [], title, description, criteria, tags });
 
+const certified = (cert: string, tpl: TicketTemplate): TicketTemplate => ({ ...tpl, cert });
+
 /** Para criar um chamado novo basta acrescentar uma linha aqui. */
 export const TUTORIAL_TICKET = t('hello', 'easy', 2.5, 'BC', '',
   ['Programa Hello World', 'Hello World program'],
@@ -206,6 +208,23 @@ export const TICKET_TEMPLATES: TicketTemplate[] = [
   t('carveout', 'epic', 38, 'FI,SD,MM', 'cds,performance,bapi',
     ['Separação de empresa', 'Company carve-out'], ['A empresa foi vendida em parte. Separar {x} da nova dona até o fim do trimestre.', 'Part of the company was sold. Split {x} for the new owner by quarter end.'],
     [['Dados separados', 'Data split'], ['Nenhum dado vazado', 'No data leaked'], ['Virada ensaiada', 'Rehearsed cutover']], ['migration']),
+
+  // Exclusivos de quem tem certificação: o cliente pede um profissional certificado.
+  certified('dev2', t('codeaudit', 'hard', 14, '*', 'debugging',
+    ['Auditoria de código Z', 'Z code audit'], ['O cliente quer o parecer de um especialista certificado sobre o código Z de {x} antes de renovar o contrato.', 'The client wants a certified specialist’s opinion on the {x} Z code before renewing the contract.'],
+    [['Riscos classificados por gravidade', 'Risks ranked by severity'], ['Plano de correção estimado', 'Estimated remediation plan']])),
+  certified('dev3', t('perfsquad', 'epic', 30, '*', 'performance,parallel',
+    ['Força-tarefa de performance', 'Performance task force'], ['O fechamento de {x} estourou a janela da noite. Só entra no projeto quem é certificado.', 'The {x} closing run overflowed the nightly window. Only certified developers join the project.'],
+    [['Janela noturna respeitada', 'Nightly window met'], ['Medição antes e depois', 'Before and after measurements'], ['Sem perda de dados', 'No data loss']], ['performance'])),
+  certified('cloud1', t('rapshowcase', 'advanced', 24, '*', 'rap,fiori',
+    ['App RAP de referência', 'Reference RAP app'], ['O cliente quer um app de {x}, feito por um certificado, que sirva de modelo para os próximos projetos.', 'The client wants a {x} app, built by a certified developer, to serve as the template for future projects.'],
+    [['Validações no comportamento', 'Validations in the behavior'], ['Testes unitários do objeto', 'Unit tests for the object'], ['Usuários aprovaram o app', 'Users approved the app']], ['cleancore'])),
+  certified('cloud2', t('cleancoreplan', 'epic', 36, '*', 'abapcloud,cleancore',
+    ['Plano de clean core', 'Clean core roadmap'], ['Classificar as extensões de {x} e planejar a ida para o modelo de nuvem.', 'Classify the {x} extensions and plan the move to the cloud model.'],
+    [['Inventário classificado', 'Classified inventory'], ['Sucessores liberados mapeados', 'Released successors mapped'], ['Plano aprovado pela diretoria', 'Plan approved by the board']], ['cleancore', 'migration'])),
+  certified('integ1', t('apigateway', 'advanced', 22, '*', 'odata,webservices',
+    ['APIs para parceiros', 'Partner APIs'], ['Expor {x} como API segura para os parceiros do cliente, com monitoramento.', 'Expose {x} as a secure API for the client’s partners, with monitoring.'],
+    [['Autenticação configurada', 'Authentication configured'], ['Limites de uso definidos', 'Usage limits defined'], ['Erros monitorados', 'Errors monitored']])),
 ];
 
 export const TEMPLATE: Record<string, TicketTemplate> = Object.fromEntries(

@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { COFFEE, LEISURE_COST_PER_HOUR } from '../../config/balance';
+import { COFFEE, EXAM, LEISURE_COST_PER_HOUR } from '../../config/balance';
 import { ACHIEVEMENTS } from '../../data/achievements';
-import { CAREER, CERTIFICATIONS, MAX_PLAYABLE } from '../../data/career';
+import { CAREER, MAX_PLAYABLE } from '../../data/career';
+import { CERTIFICATIONS, TRACKS } from '../../data/certifications';
 import { EQUIPMENT } from '../../data/equipment';
 import { BOOSTS, CONSUMABLES, SUBSCRIPTIONS } from '../../data/services';
-import { buyEquipment, consumableBlock, monthlyExpenses, salary, subscribe, subscriptionCost, unsubscribe, useConsumable } from '../../engine/economy-engine';
+import { buyEquipment, consumableBlock, examPassMark, monthlyExpenses, salary, subscribe, subscriptionCost, unsubscribe, useConsumable } from '../../engine/economy-engine';
 import { drawExam, drinkCoffee, setActivity } from '../../engine/game-engine';
-import { averageRating, certificationBlock, promote, promotionRequirements } from '../../engine/progression-engine';
+import { averageRating, certificationBlock, examPrice, promote, promotionRequirements } from '../../engine/progression-engine';
 import { calendar } from '../../engine/time-engine';
 import { useI18n } from '../../i18n';
 import { act, store, useStore } from '../../store/game-store';
@@ -116,16 +117,26 @@ export function CareerPanel() {
           )}
         </article>
         <article className="card"><b>🎓 {tr(['Certificações', 'Certifications'])}</b>
-          <p>{tr(['Prova de 3 perguntas; acerte pelo menos 2. A taxa é cobrada a cada tentativa concluída.', '3 questions; get at least 2 right. The fee applies to each finished attempt.'])}</p>
-          {CERTIFICATIONS.map((c) => {
-            const block = certificationBlock(g, c.id);
-            return (
-              <div key={c.id} className="row">
-                <span>{tr(c.name)}<small>{block ? tr(block) : money(c.price)}</small></span>
-                <Button disabled={!!block} onClick={() => startExam(c.id)}>{g.certifications.includes(c.id) ? '✓' : `${tr(['Prova', 'Exam'])} ${money(c.price)}`}</Button>
-              </div>
-            );
-          })}
+          <p>{tr([
+            `Prova de ${EXAM.questions} perguntas; passa com ${examPassMark(EXAM.questions)}. Reprovou? Nova tentativa em ${EXAM.retryDays} dias, pela metade do preço. Cada certificação valoriza o freelance e libera chamados exclusivos.`,
+            `${EXAM.questions}-question exam; pass with ${examPassMark(EXAM.questions)}. Failed? Retake in ${EXAM.retryDays} days at half price. Each certification boosts freelance pay and unlocks exclusive tickets.`,
+          ])}</p>
+          {TRACKS.map((track) => (
+            <div key={track.id} className="track">
+              <small className="track-name">{track.icon} {tr(track.name)}</small>
+              {CERTIFICATIONS.filter((c) => c.track === track.id).map((c) => {
+                const done = g.certifications.includes(c.id);
+                const block = certificationBlock(g, c.id);
+                const price = examPrice(g, c.id);
+                return (
+                  <div key={c.id} className="row">
+                    <span>{tr(c.name)}<small>{done ? tr(['Conquistada', 'Earned']) : block ? tr(block) : `+${c.xp} XP`}</small></span>
+                    <Button disabled={!!block} onClick={() => startExam(c.id)}>{done ? '✓' : `${tr(['Prova', 'Exam'])} ${money(price)}`}</Button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </article>
       </div>
       <h3>{tr(['Histórico', 'History'])} · {g.stats.completed} {tr(['entregas', 'deliveries'])} · ★ {averageRating(g).toFixed(2)}</h3>

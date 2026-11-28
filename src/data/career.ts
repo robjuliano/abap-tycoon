@@ -24,8 +24,3 @@ export const CAREER: CareerLevel[] = [
 ];
 export const MAX_PLAYABLE = 6;
 
-export const CERTIFICATIONS: { id: string; name: L; price: number; abap: number; xp: number }[] = [
-  { id: 'found', name: ['Fundamentos ABAP', 'ABAP Foundations'], price: 450, abap: 25, xp: 120 },
-  { id: 'assoc', name: ['Desenvolvedor ABAP Associado', 'ABAP Associate Developer'], price: 1100, abap: 40, xp: 300 },
-  { id: 'cloud', name: ['Especialista ABAP Moderno', 'Modern ABAP Specialist'], price: 2200, abap: 58, xp: 600 },
-];

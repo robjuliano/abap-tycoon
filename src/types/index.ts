@@ -24,6 +24,8 @@ export interface TicketTemplate {
   tags: ('dump' | 'performance' | 'zobject' | 'cleancore' | 'migration')[];
   /** Assuntos próprios (no lugar dos do módulo), quando só alguns fazem sentido. */
   subjects?: L[];
+  /** Só aparece para quem tem esta certificação. */
+  cert?: string;
 }
 
 export type TicketStage =
@@ -193,6 +195,8 @@ export interface GameState {
   study: Record<string, number>;
   courses: string[];
   certifications: string[];
+  /** Certificação → minuto da última reprovação (some quando passa). */
+  examFails: Record<string, number>;
   equipment: string[];
   /** Assinaturas mensais ativas (src/data/services). */
   subscriptions: string[];
