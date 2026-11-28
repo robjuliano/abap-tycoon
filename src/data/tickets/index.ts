@@ -114,7 +114,7 @@ export const TICKET_TEMPLATES: TicketTemplate[] = [
     [['Anexo legível', 'Readable attachment'], ['Destinatário configurável', 'Configurable recipient']]),
 
   // Médios: integração, legislação e sustentação.
-  t('idoc', 'medium', 7, 'SD,MM', 'functions',
+  t('idoc', 'medium', 7, 'SD,MM', 'idoc',
     ['Reprocessar IDocs com erro', 'Reprocess failed IDocs'], ['Centenas de IDocs de {x} parados em status 51.', 'Hundreds of {x} IDocs stuck in status 51.'],
     [['Causa do erro corrigida', 'Error cause fixed'], ['IDocs reprocessados', 'IDocs reprocessed']]),
   t('applog', 'medium', 5, '*', 'oo',
@@ -123,16 +123,16 @@ export const TICKET_TEMPLATES: TicketTemplate[] = [
   t('numrange', 'medium', 5, '*', 'structures',
     ['Criar intervalo de numeração', 'Create a number range'], ['O cadastro Z de {x} usa “último número + 1”. Deu duplicidade.', 'The Z table for {x} uses “last number + 1”. Duplicates happened.'],
     [['Numeração sem duplicidade', 'No duplicate numbers'], ['Intervalo transportado', 'Range transported']]),
-  t('pdfform', 'medium', 7, 'SD,FI', 'functions',
+  t('pdfform', 'medium', 7, 'SD,FI,QM', 'forms',
     ['Criar formulário PDF', 'Build a PDF form'], ['Novo layout de {x} com código de barras e a logo nova.', 'New {x} layout with a barcode and the new logo.'],
     [['Código de barras legível', 'Readable barcode'], ['Quebra de página correta', 'Correct page breaks']], ['zobject']),
-  t('editalv', 'medium', 7, '*', 'alv',
+  t('editalv', 'medium', 7, '*', 'alv,locks',
     ['ALV editável', 'Editable ALV'], ['Ajustar {x} em massa direto na grade, com validação.', 'Mass-edit {x} right in the grid, with validation.'],
     [['Validação antes de gravar', 'Validation before saving'], ['Bloqueio contra edição dupla', 'Lock against double edits']], ['zobject']),
-  t('abapunit', 'medium', 6, '*', 'oo',
+  t('abapunit', 'medium', 6, '*', 'abapunit',
     ['Escrever testes unitários', 'Write unit tests'], ['A classe que calcula {x} nunca teve teste. Ninguém quer mexer nela.', 'The class that calculates {x} never had a test. Nobody wants to touch it.'],
     [['Casos de borda cobertos', 'Edge cases covered'], ['Testes rodam no ATC', 'Tests run in ATC']]),
-  t('nfe', 'medium', 8, 'SD,MM', 'fi',
+  t('nfe', 'medium', 8, 'SD,MM', 'brloc',
     ['Ajuste na NF-e', 'Electronic invoice (NF-e) change'], ['A SEFAZ publicou campo novo obrigatório na nota de {x}.', 'The tax authority added a mandatory field to the {x} invoice.'],
     [['XML validado', 'XML validated'], ['Nota autorizada em homologação', 'Invoice authorized in test']]),
   t('pix', 'medium', 8, 'FI', 'functions',
@@ -149,7 +149,7 @@ export const TICKET_TEMPLATES: TicketTemplate[] = [
   t('restapi', 'hard', 12, '*', 'webservices',
     ['Integração REST', 'REST integration'], ['Consumir a API de um parceiro para sincronizar {x}.', 'Consume a partner API to sync {x}.'],
     [['Timeout e nova tentativa', 'Timeout and retry'], ['Credenciais fora do código', 'Credentials outside the code']]),
-  t('taxreform', 'hard', 14, 'FI,SD,MM', 'fi',
+  t('taxreform', 'hard', 14, 'FI,SD,MM', 'brloc',
     ['Reforma tributária', 'Tax reform'], ['Calcular os novos tributos (IBS/CBS) de {x} em paralelo ao modelo atual.', 'Calculate the new taxes (IBS/CBS) for {x} alongside the current model.'],
     [['Cálculo em paralelo', 'Parallel calculation'], ['Relatório de conferência', 'Reconciliation report']]),
   t('cdsquery', 'hard', 12, 'CO,FI,SD', 'cds',
@@ -165,6 +165,31 @@ export const TICKET_TEMPLATES: TicketTemplate[] = [
     ['Hypercare pós go-live', 'Post go-live hypercare'], ['O novo processo de {x} entrou no ar ontem. A fila de incidentes não para.', 'The new {x} process went live yesterday. The incident queue keeps growing.'],
     [['Incidentes críticos zerados', 'No critical incidents'], ['Causas documentadas', 'Root causes documented']], ['dump']),
 
+  // Módulos que pedem estudo funcional específico.
+  t('qmcert', 'medium', 6, 'QM', 'qm',
+    ['Certificado de qualidade', 'Quality certificate'], ['O cliente exige o certificado de {x} junto com cada remessa.', 'The customer requires the {x} certificate with every delivery.'],
+    [['Resultados corretos no certificado', 'Correct results on the certificate'], ['Envio automático', 'Automatic sending']], ['zobject']),
+  t('ewmrf', 'medium', 8, 'EWM', 'ewm',
+    ['Tela para coletor', 'Handheld scanner screen'], ['Os operadores querem bipar {x} no coletor em vez de anotar no papel.', 'Operators want to scan {x} on a handheld instead of writing on paper.'],
+    [['Funciona de luva', 'Works with gloves on'], ['Erro claro na tela pequena', 'Clear error on a small screen']], ['zobject']),
+  t('esocial', 'hard', 13, 'HCM', 'hcm',
+    ['Ajuste no eSocial', 'eSocial adjustment'], ['O governo mudou o leiaute. Os {x} precisam sair no formato novo.', 'The government changed the layout. The {x} must go out in the new format.'],
+    [['Leiaute validado', 'Layout validated'], ['Retificações tratadas', 'Corrections handled']]),
+  t('freight', 'hard', 12, 'TM', 'tm',
+    ['Cálculo de frete', 'Freight calculation'], ['Cada transportadora cobra de um jeito. Calcular {x} sem planilha paralela.', 'Every carrier charges differently. Calculate {x} without a side spreadsheet.'],
+    [['Tabelas por transportadora', 'Per-carrier rate tables'], ['Conferência com a fatura', 'Checked against the invoice']]),
+  t('psreport', 'easy', 5, 'PS', 'ps',
+    ['Relatório de projetos', 'Project report'], ['O PMO quer ver {x} de todas as obras numa tela só.', 'The PMO wants to see {x} for every site on one screen.'],
+    [['Totais por projeto', 'Totals per project'], ['Filtro por responsável', 'Filter by owner']], ['zobject']),
+  t('cashflow', 'hard', 11, 'TRM', 'trm',
+    ['Previsão de caixa', 'Cash forecast'], ['A tesouraria quer projetar {x} para os próximos 90 dias.', 'Treasury wants to project {x} for the next 90 days.'],
+    [['Fontes conciliadas', 'Sources reconciled'], ['Cenários comparáveis', 'Comparable scenarios']]),
+  t('massjob', 'hard', 12, '*', 'parallel',
+    ['Processamento em paralelo', 'Parallel processing'], ['A carga noturna de {x} não termina antes do expediente.', 'The overnight {x} load does not finish before business hours.'],
+    [['Pacotes sem conflito de bloqueio', 'Packages without lock conflicts'], ['Reinício seguro', 'Safe restart']], ['performance']),
+  t('gitflow', 'medium', 6, 'BC', 'abapgit',
+    ['Versionar código com Git', 'Version code with Git'], ['O time quer revisar as mudanças de {x} antes de transportar.', 'The team wants to review {x} changes before transporting.'],
+    [['Repositório organizado', 'Organized repository'], ['Revisão antes do transporte', 'Review before transport']]),
   // Avançados e épicos: arquitetura e transformação.
   t('amdpcalc', 'advanced', 20, 'CO,FI', 'amdp',
     ['Cálculo no banco com AMDP', 'In-database calculation with AMDP'], ['O fechamento de {x} roda 6 horas. Precisa caber em uma.', 'Closing for {x} runs 6 hours. It must fit in one.'],
@@ -219,7 +244,7 @@ export const CLIENTS: Client[] = [
 export const CLIENT: Record<string, Client> = Object.fromEntries(CLIENTS.map((c) => [c.name, c]));
 
 /** Módulos de negócio: '*' num chamado significa “qualquer um destes”. */
-export const BUSINESS_MODULES = ['SD', 'MM', 'FI', 'CO', 'PP', 'PM'];
+export const BUSINESS_MODULES = ['SD', 'MM', 'FI', 'CO', 'PP', 'PM', 'QM', 'EWM', 'TM', 'PS', 'HCM', 'TRM'];
 
 /** Objetos de negócio por módulo, usados nas variações dos chamados. */
 export const SUBJECTS_BY_MODULE: Record<string, L[]> = {
@@ -235,6 +260,18 @@ export const SUBJECTS_BY_MODULE: Record<string, L[]> = {
     ['planejamento MRP', 'MRP planning'], ['lotes', 'batches']],
   PM: [['ordens de manutenção', 'maintenance orders'], ['equipamentos', 'equipment'], ['planos de manutenção', 'maintenance plans'], ['notas de manutenção', 'maintenance notifications'],
     ['locais de instalação', 'functional locations'], ['peças de reposição', 'spare parts']],
+  QM: [['lotes de inspeção', 'inspection lots'], ['notas de qualidade', 'quality notifications'], ['certificados de qualidade', 'quality certificates'],
+    ['planos de inspeção', 'inspection plans'], ['resultados de inspeção', 'inspection results'], ['não conformidades', 'nonconformities']],
+  EWM: [['tarefas de armazém', 'warehouse tasks'], ['posições de depósito', 'storage bins'], ['ondas de separação', 'picking waves'],
+    ['recebimentos no armazém', 'warehouse receipts'], ['inventário do depósito', 'warehouse inventory'], ['unidades de manuseio', 'handling units']],
+  TM: [['ordens de frete', 'freight orders'], ['transportadoras', 'carriers'], ['rotas', 'routes'], ['custos de frete', 'freight costs'],
+    ['agendamento de docas', 'dock appointments'], ['romaneios', 'shipping manifests']],
+  PS: [['projetos', 'projects'], ['elementos PEP', 'WBS elements'], ['marcos do projeto', 'project milestones'], ['orçamento de projetos', 'project budgets'],
+    ['custos de projeto', 'project costs'], ['diagramas de rede', 'network diagrams']],
+  HCM: [['folha de pagamento', 'payroll'], ['férias', 'vacations'], ['ponto eletrônico', 'time recording'], ['admissões', 'new hires'],
+    ['benefícios', 'benefits'], ['eventos do eSocial', 'eSocial events']],
+  TRM: [['fluxo de caixa', 'cash flow'], ['aplicações financeiras', 'investments'], ['empréstimos', 'loans'], ['operações de câmbio', 'FX deals'],
+    ['extratos bancários', 'bank statements'], ['previsão de liquidez', 'liquidity forecast']],
 };
 
 /** Quem pede o chamado. `{m}` vira o módulo. */
