@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 
-export const KINDS = ['open', 'new', 'level', 'play'];
+export const KINDS = ['open', 'new', 'level', 'play', 'support'];
 export const KEEP_DAYS = 400;
 export const PLAY_MINUTES = 5;
 const DIFFICULTIES = ['relaxed', 'normal', 'hard'];
@@ -13,7 +13,7 @@ const MAX_LEVEL = 12;
 export const dayOf = (now = new Date()) => now.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
 const emptyDay = () => ({
-  visits: 0, visitors: 0, players: 0, playMinutes: 0, mobile: 0, en: 0,
+  visits: 0, visitors: 0, players: 0, playMinutes: 0, mobile: 0, en: 0, support: 0,
   newGames: { relaxed: 0, normal: 0, hard: 0 }, tutorial: 0, levels: {},
 });
 
@@ -77,6 +77,8 @@ export class Analytics {
       if (event.tutorial) d.tutorial++;
     } else if (event.kind === 'level') {
       d.levels[event.level] = (d.levels[event.level] ?? 0) + 1;
+    } else if (event.kind === 'support') {
+      d.support = (d.support ?? 0) + 1;
     } else {
       d.playMinutes += PLAY_MINUTES;
       if (!this.seen.play.has(who)) { this.seen.play.add(who); d.players++; }
@@ -105,18 +107,18 @@ export class Analytics {
     const rows = [];
     for (let i = 0; i < days; i++) {
       const day = dayOf(new Date(now.getTime() - i * 86400000));
-      rows.push({ day, ...(data.days[day] ?? emptyDay()) });
+      rows.push({ day, ...emptyDay(), ...data.days[day] });
     }
     const total = (k) => rows.reduce((a, r) => a + r[k], 0);
     const newGames = rows.reduce((a, r) => a + r.newGames.relaxed + r.newGames.normal + r.newGames.hard, 0);
     const levels = {};
     for (const r of rows) for (const [k, v] of Object.entries(r.levels)) levels[k] = (levels[k] ?? 0) + v;
-    return { days, totals: { visits: total('visits'), visitors: total('visitors'), players: total('players'), playMinutes: total('playMinutes'), newGames, levels }, rows };
+    return { days, totals: { support: total('support'), visits: total('visits'), visitors: total('visitors'), players: total('players'), playMinutes: total('playMinutes'), newGames, levels }, rows };
   }
 }
 
 export function textReport(s) {
-  const lines = [`Últimos ${s.days} dias: ${s.totals.visits} visitas, ${s.totals.visitors} visitantes/dia somados, ${s.totals.newGames} carreiras novas, ${Math.round(s.totals.playMinutes / 60)} h jogadas`];
+  const lines = [`Últimos ${s.days} dias: ${s.totals.visits} visitas, ${s.totals.visitors} visitantes/dia somados, ${s.totals.newGames} carreiras novas, ${Math.round(s.totals.playMinutes / 60)} h jogadas, ${s.totals.support} cliques em Apoie o jogo`];
   lines.push(`Promoções por cargo: ${Object.entries(s.totals.levels).map(([k, v]) => `${k}:${v}`).join('  ') || 'nenhuma'}`);
   lines.push('', 'dia         visitas  visit.  jogad.  min  novas  celular  en');
   for (const r of s.rows) {
