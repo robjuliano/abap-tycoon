@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AchievementsPanel, CareerPanel, FinancePanel, RestPanel, ShopPanel } from './components/panels/ManagementPanels';
+import { OfficePanel } from './components/panels/OfficePanel';
 import { RankingPanel } from './components/panels/RankingPanel';
 import { SkillsPanel, StudyPanel } from './components/panels/SkillsPanel';
 import { CreditsPanel, HelpPanel, SettingsPanel } from './components/panels/SystemPanels';
@@ -18,7 +19,7 @@ const PANELS: Record<Exclude<Panel, null>, [L, () => React.JSX.Element]> = {
   shop: [['Loja', 'Shop'], ShopPanel], career: [['Carreira', 'Career'], CareerPanel], finance: [['Finanças', 'Finances'], FinancePanel],
   achievements: [['Conquistas', 'Achievements'], AchievementsPanel], rest: [['Descansar', 'Rest'], RestPanel],
   settings: [['Configurações', 'Settings'], SettingsPanel], help: [['Como jogar', 'How to play'], HelpPanel], credits: [['Créditos', 'Credits'], CreditsPanel],
-  ranking: [['Ranking geral', 'Global ranking'], RankingPanel],
+  ranking: [['Ranking geral', 'Global ranking'], RankingPanel], office: [['Escritório compartilhado', 'Shared office'], OfficePanel],
 };
 
 export function App() {

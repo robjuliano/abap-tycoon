@@ -199,6 +199,8 @@ export interface GameState {
   certifications: string[];
   /** Certificação → minuto da última reprovação (some quando passa). */
   examFails: Record<string, number>;
+  /** Código do escritório compartilhado (multiplayer), ou null. */
+  office: string | null;
   equipment: string[];
   /** Assinaturas mensais ativas (src/data/services). */
   subscriptions: string[];

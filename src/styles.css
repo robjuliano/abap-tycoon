@@ -42,6 +42,22 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: blink 1.4s steps(2) infinite; }
   .card { display: flex; flex-direction: column; gap: 7px; background: var(--panel2); border: 2px solid var(--ink); border-radius: 12px; padding: 12px; box-shadow: inset 0 1px 0 #ffffff12; }
   .card .quote { font-style: italic; opacity: .85; font-size: 12px; margin: 0; } .card .quote small { font-style: normal; opacity: .8; }
+  .office-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel2); border: 2px solid var(--ink); border-radius: 12px; }
+  .office-code b { font: 700 24px/1 monospace; letter-spacing: 4px; color: var(--gold); } .office-code small { margin-left: auto; color: var(--muted); }
+  .code-input { font: 700 20px/1 monospace; letter-spacing: 4px; text-transform: uppercase; padding: 8px 10px; border-radius: 8px; border: 2px solid var(--ink); background: var(--ink); color: var(--gold); width: 100%; }
+  .members, .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .member { display: flex; align-items: center; gap: 9px; opacity: .55; } .member.online { opacity: 1; }
+  .member .avatar { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--ink); font-weight: 700; color: #fff; }
+  .member.online .avatar { box-shadow: 0 0 0 2px var(--accent); }
+  .member .bubble { position: absolute; top: -12px; right: -12px; font-style: normal; font-size: 16px; animation: pop .3s ease-out; }
+  .member .who { display: flex; flex-direction: column; min-width: 0; } .member .who small { color: var(--muted); }
+  .member .state { margin-left: auto; white-space: nowrap; color: var(--muted); }
+  .emotes { display: flex; gap: 6px; flex-wrap: wrap; }
+  .emote { width: 38px; height: 34px; font-size: 18px; border-radius: 8px; border: 2px solid var(--ink); background: var(--ink); cursor: pointer; }
+  .emote:hover:not(:disabled) { transform: translateY(-2px); } .emote:disabled { opacity: .4; cursor: default; }
+  .feed li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; } .feed li small { color: var(--muted); white-space: nowrap; }
+  .note.bad { color: #ff8fa3; }
+  @keyframes pop { from { transform: scale(.2); } to { transform: scale(1); } }
   .track { margin-top: 6px; } .track .track-name { display: block; opacity: .75; font-weight: 600; margin-bottom: 2px; }
   .card.owned { border-color: var(--accent); }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; padding: 2px 0; }

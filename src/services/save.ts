@@ -32,6 +32,8 @@ export const MIGRATIONS: Record<number, (s: Json) => Json> = {
     ...s, version: 6,
     stats: { ...(s.stats as object), epics: Array.isArray(s.history) ? s.history.filter((t: { complexity?: unknown }) => t?.complexity === 'epic').length : 0 },
   }),
+  // v6: sem escritório compartilhado.
+  6: (s) => ({ ...s, version: 7, office: null }),
 };
 
 export function serialize(state: GameState): string {
@@ -93,6 +95,7 @@ export function parseSave(text: string): GameState {
   s.cooldowns = times(s.cooldowns, (id) => !!CONSUMABLE[id]);
   s.boosts = times(s.boosts, (id) => !!BOOSTS[id]);
   s.certifications = strings(s.certifications, (id) => !!CERT[id]);
+  if (s.office !== null && (typeof s.office !== 'string' || !/^[A-Z2-9]{6}$/.test(s.office))) s.office = null;
   s.examFails = Object.fromEntries(Object.entries(s.examFails).filter(([id, t]) => !!CERT[id] && Number.isFinite(t)));
   s.achievements = strings(s.achievements, (id) => ACHIEVEMENTS.some((a) => a.id === id));
   s.recentEvents = strings(s.recentEvents);

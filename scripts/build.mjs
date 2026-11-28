@@ -52,8 +52,10 @@ if (process.argv.includes('--serve')) {
   const api = rankingHandler(new Ranking(join(root, '.dev-ranking.json')));
   const { Analytics, analyticsHandler } = await import('./analytics.mjs');
   const stats = analyticsHandler(new Analytics(join(root, '.dev-analytics.json')), 'dev');
+  const { Offices, officeHandler } = await import('./office.mjs');
+  const office = officeHandler(new Offices(join(root, '.dev-offices.json')));
   createServer(async (req, res) => {
-    if (await api(req, res) || await stats(req, res)) return;
+    if (await api(req, res) || await stats(req, res) || await office(req, res)) return;
     try { await build(); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(readFileSync(join(root, 'dist/index.html'))); }
     catch (e) { res.writeHead(500); res.end(String(e)); }
   }).listen(5173, '127.0.0.1', () => console.log('http://localhost:5173 (recompila a cada recarga)'));

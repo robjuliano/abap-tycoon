@@ -9,7 +9,14 @@ import { box, H, iso, onWall, poly, rect, W, type Ctx, type Pt } from '../object
 export interface SceneView {
   minuteOfDay: number; weekend: boolean; level: number; equipment: string[]; skills: number;
   anim: AnimName; character: Character; progress: number | null; watered: boolean; speed: number;
+  /** Colegas do escritório compartilhado que estão online (até 3). */
+  colleagues?: Colleague[];
 }
+/** Colega visitando o escritório: aparência, o que está fazendo e o emote do momento. */
+export interface Colleague { character: Character; activity: string; label: string; emote: string | null }
+/** Onde os colegas ficam em pé, longe da mesa, do sofá e do caminho do personagem. */
+const GUEST_SPOTS: [number, number][] = [[5.6, 6.7], [7.9, 3.8], [4.1, 7.0]];
+const GUEST_ANIM: Record<string, AnimName> = { rest: 'coffee', leisure: 'coffee', idle: 'coffee', work: 'walk', study: 'walk' };
 export type Hotspot = 'computer' | 'books' | 'coffee' | 'sofa' | 'plant' | 'window' | 'clock' | 'door' | 'board';
 interface Area { id: Hotspot; x: number; y: number; w: number; h: number }
 const area = (id: Hotspot, points: Pt[]): Area => {
@@ -257,6 +264,23 @@ function lighting(c: Ctx, v: SceneView, hour: number, t: number) {
   }
 }
 
+function guests(c: Ctx, list: Colleague[], t: number) {
+  list.slice(0, GUEST_SPOTS.length).forEach((g, i) => {
+    const [gx, gy] = GUEST_SPOTS[i]!;
+    const [x, y] = iso(gx, gy);
+    const anim: AnimName = g.emote === '🎉' ? 'celebrate' : GUEST_ANIM[g.activity] ?? 'coffee';
+    // Quem está "trabalhando" fica parado pensando (relógio parado = sem passos).
+    drawCharacter(c, g.character, anim, anim === 'walk' ? 0 : t + i, x, y, -1);
+    c.save();
+    c.font = 'bold 8px monospace'; c.textAlign = 'center';
+    const w = Math.ceil(c.measureText(g.label).width) + 6;
+    rect(c, x - w / 2, y - 56, w, 11, 'rgba(27,21,48,.85)');
+    c.fillStyle = '#fdf6e3'; c.fillText(g.label, x, y - 47);
+    if (g.emote) { c.font = '14px sans-serif'; c.fillText(g.emote, x + w / 2 + 6, y - 46 - Math.abs(Math.sin(t * 4)) * 3); }
+    c.restore();
+  });
+}
+
 export function drawOffice(c: Ctx, v: SceneView, t: number, hover: Hotspot | null) {
   const hour = v.minuteOfDay / 60;
   c.clearRect(0, 0, W, H);
@@ -284,6 +308,7 @@ export function drawOffice(c: Ctx, v: SceneView, t: number, hover: Hotspot | nul
     } else { const [x, y] = iso(4.5, 4); drawCharacter(c, v.character, v.anim, t, x, y, 1); }
   }
   plant(c, t, officeStage(v.level), v.watered);
+  guests(c, v.colleagues ?? [], t);
   lighting(c, v, hour, t);
   if (v.progress !== null) {
     const [x, y] = iso(3.9, 1.8, 78);

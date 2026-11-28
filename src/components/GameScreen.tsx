@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { LuAward, LuBed, LuBriefcase, LuCode, LuGraduationCap, LuNetwork, LuSettings, LuShoppingCart, LuTicket, LuWallet } from 'react-icons/lu';
+import { useEffect, useState, type ReactNode } from 'react';
+import { LuAward, LuBed, LuBriefcase, LuCode, LuGraduationCap, LuNetwork, LuSettings, LuShoppingCart, LuTicket, LuUsers, LuWallet } from 'react-icons/lu';
+import { EMOTES, useOffice } from '../services/office';
 import { animation, drinkCoffee, isWorking, setActivity, waterPlant } from '../engine/game-engine';
 import { canPromote } from '../engine/progression-engine';
 import { calendar } from '../engine/time-engine';
@@ -23,6 +24,16 @@ export function GameScreen() {
   const { game, panel } = useStore();
   const g = game!;
   const t = g.ticket;
+  const office = useOffice();
+  // O botão Equipe acende quando um colega posta no mural depois da última vez que você olhou.
+  const [seenFeed, setSeenFeed] = useState(() => Date.now());
+  useEffect(() => { if (panel === 'office') setSeenFeed(Date.now()); }, [panel, office.feed.length]);
+  const colleagues = office.members
+    .filter((m) => m.online && m.who !== office.you && m.status?.activity !== 'sleep')
+    .map((m) => ({
+      character: { name: m.name, company: m.company, ...m.look }, activity: m.status?.activity ?? 'idle', label: m.name,
+      emote: EMOTES[office.emotes.find((e) => e.who === m.who)?.emote ?? ''] ?? null,
+    }));
   const pick = (id: Hotspot) => {
     const open = (p: Panel) => store.set({ panel: p });
     ({
@@ -45,6 +56,7 @@ export function GameScreen() {
     ['skills', ['Habilidades', 'Skills'], <LuNetwork />, () => store.set({ panel: 'skills' }), panel === 'skills'],
     ['finance', ['Finanças', 'Finances'], <LuWallet />, () => store.set({ panel: 'finance' }), panel === 'finance'],
     ['achievements', ['Conquistas', 'Awards'], <LuAward />, () => store.set({ panel: 'achievements' }), panel === 'achievements'],
+    ['office', ['Equipe', 'Team'], <LuUsers />, () => store.set({ panel: 'office' }), panel === 'office', office.feed[0] ? office.feed[0].at > seenFeed && office.feed[0].who !== office.you : false],
     ['settings', ['Configurações', 'Settings'], <LuSettings />, () => store.set({ panel: 'settings' }), panel === 'settings'],
   ];
   const c = calendar(g.time);
@@ -54,7 +66,7 @@ export function GameScreen() {
       <TopBar />
       <div className="stage">
         <div className="company">{g.character.company}<small>{g.character.name}</small></div>
-        <OfficeCanvas labels={labels} onPick={pick} view={{ minuteOfDay: c.minuteOfDay, weekend: c.weekend, level: g.level, equipment: g.equipment, skills: g.skills.length, anim: animation(g), character: g.character, progress, watered: g.wateredDay === c.day, speed: g.speed }} />
+        <OfficeCanvas labels={labels} onPick={pick} view={{ minuteOfDay: c.minuteOfDay, weekend: c.weekend, level: g.level, equipment: g.equipment, skills: g.skills.length, anim: animation(g), character: g.character, progress, watered: g.wateredDay === c.day, speed: g.speed, colleagues }} />
         {!g.speed && <div className="paused">❚❚ {tr(['PAUSADO', 'PAUSED'])}</div>}
         <TutorialCard />
       </div>
