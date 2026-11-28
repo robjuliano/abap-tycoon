@@ -8,6 +8,7 @@ import type { Character, Difficulty } from '../types';
 import { Logo } from './Logo';
 import { OfficeCanvas } from './OfficeCanvas';
 import { Button, Modal } from './ui';
+import { SupportButton } from './SupportButton';
 
 function useCycle() {
   const [i, setI] = useState(0);
@@ -38,6 +39,7 @@ export function TitleScreen() {
           <Button kind="ghost" onClick={() => store.set({ panel: 'settings' })}><LuSettings /> {tr(['Configurações', 'Settings'])}</Button>
           <Button kind="ghost" onClick={() => store.set({ panel: 'help' })}><LuBookOpen /> {tr(['Como jogar', 'How to play'])}</Button>
           <Button kind="ghost" onClick={() => store.set({ panel: 'credits' })}><LuInfo /> {tr(['Créditos', 'Credits'])}</Button>
+          <SupportButton />
         </nav>
         <p className="version">v{VERSION} · EpikoLabs</p>
       </div>

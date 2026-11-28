@@ -74,3 +74,17 @@ test('estatísticas: limite de eventos por minuto', () => {
   assert.ok(allow('outro', 2000));
   assert.ok(allow('ip', 61000));
 });
+
+test('estatísticas: conta cliques em Apoie o jogo, inclusive em dias gravados antes do campo existir', async () => {
+  assert.deepEqual(validateEvent({ kind: 'support' }), { kind: 'support' });
+  const a = new Analytics(file());
+  await a.load();
+  a.data!.days['2026-11-27'] = { visits: 4 } as never;
+  await a.record({ kind: 'support' }, 'x', 'y', NOON);
+  await a.record({ kind: 'support' }, 'x', 'y', NOON);
+  const s = await a.summary(2, NOON);
+  assert.equal(s.rows[0]!.support, 2);
+  assert.equal(s.rows[1]!.support, 0);
+  assert.equal(s.totals.support, 2);
+  assert.match(textReport(s), /2 cliques em Apoie o jogo/);
+});

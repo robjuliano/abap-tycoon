@@ -4,14 +4,15 @@ export type Event =
   | { kind: 'open'; mobile: boolean; en: boolean }
   | { kind: 'new'; difficulty: 'relaxed' | 'normal' | 'hard'; tutorial: boolean }
   | { kind: 'level'; level: number }
-  | { kind: 'play' };
+  | { kind: 'play' }
+  | { kind: 'support' };
 export interface Day {
-  visits: number; visitors: number; players: number; playMinutes: number; mobile: number; en: number;
+  visits: number; visitors: number; players: number; playMinutes: number; mobile: number; en: number; support: number;
   newGames: { relaxed: number; normal: number; hard: number }; tutorial: number; levels: Record<string, number>;
 }
 export interface Summary {
   days: number;
-  totals: { visits: number; visitors: number; players: number; playMinutes: number; newGames: number; levels: Record<string, number> };
+  totals: { support: number; visits: number; visitors: number; players: number; playMinutes: number; newGames: number; levels: Record<string, number> };
   rows: (Day & { day: string })[];
 }
 

@@ -15,6 +15,7 @@
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .btn:focus-visible, .actions button:focus-visible, .speeds button:focus-visible, .node:focus-visible, .answer:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .btn-primary { background: #6353c9; color: #fff; } .btn-ghost { background: var(--panel2); color: var(--text); }
+  .btn-support { text-decoration: none; color: #d94f70; } .btn-support svg { fill: currentColor; }
   .btn-good { background: var(--accent); color: #08251f; } .btn-danger { background: #c9425f; color: #fff; }
   .btn-icon { padding: 6px; }
   .link { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 12px; font-weight: 500; }

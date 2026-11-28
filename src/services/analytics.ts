@@ -8,7 +8,8 @@ export type TrackEvent =
   | { kind: 'open'; mobile: boolean; lang: 'pt' | 'en' }
   | { kind: 'new'; difficulty: Difficulty; tutorial: boolean }
   | { kind: 'level'; level: number }
-  | { kind: 'play' };
+  | { kind: 'play' }
+  | { kind: 'support' };
 
 let enabled = true;
 export function setAnalyticsEnabled(on: boolean) { enabled = on; }
