@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { TIME } from '../config/balance';
-import { createGame, isBlocked, tick } from '../engine/game-engine';
+import { careerDay, createGame, isBlocked, tick } from '../engine/game-engine';
 import { advanceTutorial } from '../engine/tutorial';
 import { virtualMinutes } from '../engine/time-engine';
 import { audio } from '../services/audio';
@@ -127,6 +127,7 @@ export const setSpeed = (speed: Speed) => act((g) => { g.speed = speed; });
 
 /** Relógio real → motor de simulação. Chamado por um único intervalo. */
 let sinceSave = 0;
+let lastDayReport = 0;
 export function frame(realSeconds: number) {
   const { game, screen, settings, challenge, exam, panel } = store.get();
   if (screen !== 'game' || !game || !game.speed || isBlocked(game) || challenge || exam || panel || document.hidden) return;
@@ -135,6 +136,8 @@ export function frame(realSeconds: number) {
   tick(draft, minutes);
   store.set({ game: draft });
   flushNotices(draft);
+  // Os dias de carreira continuam contando no ranking enquanto a pessoa joga (no máximo um envio por minuto).
+  if (draft.level >= 1 && careerDay(draft) !== careerDay(game) && Date.now() - lastDayReport > 60_000) { lastDayReport = Date.now(); report(draft, false); }
   sinceSave += realSeconds;
   if (settings.autosave && sinceSave > 5) { sinceSave = 0; save(); }
 }

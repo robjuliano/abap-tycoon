@@ -16,7 +16,7 @@ function Row({ position, row, mine }: { position: number; row: RankRow; mine: bo
     <li className={`rank-row ${mine ? 'mine' : ''}`}>
       <span className="rank-pos">{MEDALS[position - 1] ?? `#${position}`}</span>
       <span className="rank-who"><b>{row.name}</b><small>{row.company || '—'}</small></span>
-      <span className="rank-role"><b>{tr(CAREER[row.level]!.title)}</b><small>{tr(['dia', 'day'])} {row.day}</small></span>
+      <span className="rank-role"><b>{tr(CAREER[row.level]!.title)}</b><small>{tr(['chegou no dia', 'reached on day'])} {row.day}{row.played > row.day && ` · ${row.played} ${tr(['dias de carreira', 'career days'])}`}</small></span>
       <span className={`rank-diff ${row.difficulty}`}>{tr(DIFFICULTY[row.difficulty])}</span>
     </li>
   );
@@ -53,8 +53,8 @@ export function RankingPanel() {
   return (
     <div className="grid gap-3">
       <p className="note">{tr([
-        `Cargo mais alto primeiro; no empate, quem chegou em menos dias de carreira. ${view.total} carreira(s) no ranking. Você entra depois da primeira promoção.`,
-        `Highest role first; ties go to whoever got there in fewer career days. ${view.total} career(s) ranked. You join after your first promotion.`,
+        `Cargo mais alto primeiro; no empate, quem chegou em menos dias. Os dias de carreira seguem contando enquanto você joga. ${view.total} carreira(s) no ranking. Você entra depois da primeira promoção.`,
+        `Highest role first; ties go to whoever got there in fewer days. Career days keep counting while you play. ${view.total} career(s) ranked. You join after your first promotion.`,
       ])}</p>
       {view.top.length
         ? <ol className="rank">{view.top.map((r, i) => <Row key={`${i}-${r.at}`} position={i + 1} row={r} mine={meInTop && me!.position === i + 1} />)}</ol>

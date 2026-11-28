@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export type Difficulty = 'relaxed' | 'normal' | 'hard';
-export interface Entry { id: string; name: string; company: string; difficulty: Difficulty; level: number; day: number }
+export interface Entry { id: string; name: string; company: string; difficulty: Difficulty; level: number; day: number; played: number }
 export interface Stored extends Entry { at: string }
 export type Public = Omit<Stored, 'id'>;
 export interface View { total: number; top: Public[]; me: (Public & { position: number }) | null }
