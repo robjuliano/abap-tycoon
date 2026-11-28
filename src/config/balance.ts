@@ -88,4 +88,4 @@ export const ECONOMY = {
 export const STUDY_HOURS = [0, 5, 10, 16, 24];
 
 export const EVENTS = { hourlyChance: 0.035, minGapHours: 18, fridayChance: 0.35 };
-export const CHALLENGES = { perDay: 3, xp: 30, focusHours: 6, focusBoost: 1.15 };
+export const CHALLENGES = { perDay: 3, xp: 30, focusHours: 6, focusBoost: 1.15, knownChance: 0.7, examQuestions: 3 };

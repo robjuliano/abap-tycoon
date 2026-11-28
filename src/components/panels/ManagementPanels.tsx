@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { COFFEE, LEISURE_COST_PER_HOUR } from '../../config/balance';
 import { ACHIEVEMENTS } from '../../data/achievements';
 import { CAREER, CERTIFICATIONS, MAX_PLAYABLE } from '../../data/career';
-import { CHALLENGE_LIST } from '../../data/challenges';
 import { EQUIPMENT } from '../../data/equipment';
 import { BOOSTS, CONSUMABLES, SUBSCRIPTIONS } from '../../data/services';
 import { buyEquipment, consumableBlock, monthlyExpenses, salary, subscribe, subscriptionCost, unsubscribe, useConsumable } from '../../engine/economy-engine';
-import { drinkCoffee, setActivity } from '../../engine/game-engine';
+import { drawExam, drinkCoffee, setActivity } from '../../engine/game-engine';
 import { averageRating, certificationBlock, promote, promotionRequirements } from '../../engine/progression-engine';
 import { calendar } from '../../engine/time-engine';
 import { useI18n } from '../../i18n';
@@ -98,8 +97,8 @@ export function CareerPanel() {
   const g = useStore().game!;
   const reqs = promotionRequirements(g);
   const startExam = (id: string) => {
-    const pool = CHALLENGE_LIST.filter((c) => c.kind === 'choice').sort(() => Math.random() - 0.5).slice(0, 3);
-    store.set({ exam: `${id}:${pool.map((c) => c.id).join(',')}`, panel: null });
+    const ids = act((s) => drawExam(s, id)) ?? [];
+    store.set({ exam: `${id}:${ids.join(',')}`, panel: null });
   };
   return (
     <>

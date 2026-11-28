@@ -2,7 +2,9 @@ import { CHALLENGES, COFFEE, COLLAPSE, LEISURE_COST_PER_HOUR, OVERTIME, START, T
 import { CHALLENGE, CHALLENGE_LIST } from '../data/challenges';
 import { TUTORIAL_TICKET } from '../data/tickets';
 import type { ActivityKind, AnimName, Character, Difficulty, GameState } from '../types';
-import { clamp, pick } from '../utils/rng';
+import { SKILLS } from '../data/skills';
+import type { Challenge } from '../types';
+import { clamp, pick, random } from '../utils/rng';
 import { payday, rescue, transact } from './economy-engine';
 import { rollEvent } from './event-engine';
 import { join, notify } from './feedback';
@@ -87,12 +89,38 @@ export function drawChallenge(s: GameState): string | null {
   if (challengesLeft(s) <= 0) return null;
   const day = calendar(s.time).day;
   if (s.challengeDay !== day) { s.challengeDay = day; s.challengesToday = 0; }
-  let pool = CHALLENGE_LIST.filter((c) => !s.seenChallenges.includes(c.id));
-  if (!pool.length) { s.seenChallenges = []; pool = CHALLENGE_LIST; }
-  const c = pick(s, pool);
+  const fits = challengePool(s);
+  let pool = fits.filter((c) => !s.seenChallenges.includes(c.id));
+  if (!pool.length) {
+    const ids = new Set(fits.map((c) => c.id));
+    s.seenChallenges = s.seenChallenges.filter((id) => !ids.has(id));
+    pool = fits;
+  }
+  // Na maioria das vezes, o desafio é sobre algo que o personagem já estudou.
+  const known = pool.filter((c) => c.tags.some((t) => s.skills.includes(t)));
+  const c = pick(s, known.length && random(s) < CHALLENGES.knownChance ? known : pool);
   s.seenChallenges.push(c.id);
   s.challengesToday += 1;
   return c.id;
+}
+/** Nível máximo de pergunta para o cargo: estagiário e júnior I só veem o básico. */
+export const challengeTier = (level: number): Challenge['tier'] => (level < 2 ? 1 : level < 4 ? 2 : 3);
+export const challengePool = (s: GameState) => CHALLENGE_LIST.filter((c) => c.tier <= challengeTier(s.level));
+
+const MODERN_SKILLS = new Set(SKILLS.filter((k) => k.branch === 'modern').map((k) => k.id));
+/** Questões que podem cair na prova de cada certificação (só múltipla escolha). */
+export function examPool(certId: string): Challenge[] {
+  const choice = CHALLENGE_LIST.filter((c) => c.kind === 'choice');
+  if (certId === 'found') return choice.filter((c) => c.tier === 1);
+  if (certId === 'assoc') return choice.filter((c) => c.tier === 2);
+  return choice.filter((c) => c.tags.some((t) => MODERN_SKILLS.has(t)));
+}
+/** Sorteia as questões da prova (sem repetir), seguindo a semente. */
+export function drawExam(s: GameState, certId: string, count: number = CHALLENGES.examQuestions): string[] {
+  const pool = examPool(certId).map((c) => c.id);
+  const out: string[] = [];
+  while (out.length < count && pool.length) out.push(pool.splice(Math.floor(random(s) * pool.length), 1)[0]!);
+  return out;
 }
 export function answerChallenge(s: GameState, id: string, correct: boolean) {
   if (!correct) return;
