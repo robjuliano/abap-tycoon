@@ -52,7 +52,7 @@ jobs:
           # O servidor só reinicia se o código dele mudou (evita o site cair por 1 s a cada deploy).
           # O ranking fica em $BASE/ranking.json e não é tocado pelo deploy.
           changed=0
-          for f in serve.mjs ranking.mjs analytics.mjs; do
+          for f in serve.mjs ranking.mjs analytics.mjs office.mjs; do
             if ! cmp -s "scripts/$f" "$BASE/$f"; then cp "scripts/$f" "$BASE/$f"; changed=1; fi
           done
           if [ "$changed" = 1 ]; then
