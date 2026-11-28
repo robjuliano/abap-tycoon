@@ -42,7 +42,7 @@ export function RestPanel() {
 export function ShopPanel() {
   const { tr, money } = useI18n();
   const g = useStore().game!;
-  const icons: Record<string, string> = { ssd: '💾', monitor: '🖥️', ram: '🧠', fiber: '📶', coffee: '☕', chair: '🪑', desk: '🗄️', ac: '❄️', laptop: '💻', workstation: '🚀' };
+  const icons: Record<string, string> = { ssd: '💾', monitor: '🖥️', ram: '🧠', fiber: '📶', coffee: '☕', chair: '🪑', desk: '🗄️', ac: '❄️', laptop: '💻', workstation: '🚀', plants: '🪴', keyboard: '⌨️', headphones: '🎧', cat: '🐈', camkit: '🎥', nobreak: '🔋', fridge: '🧃', standing: '🧍' };
   return (
     <>
       <p className="note">{tr(['Saldo', 'Balance'])}: <b>{money(g.money)}</b></p>

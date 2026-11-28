@@ -105,6 +105,8 @@ export interface GameEventDef {
   weight: number;
   tags?: ('incident' | 'ecc')[];
   needsTicket?: boolean;
+  /** Só acontece para quem tem este item (ex.: o gato). */
+  needsEquipment?: string;
   minLevel?: number;
   choices: EventChoice[];
 }

@@ -1,4 +1,5 @@
 import { DIFFICULTY, EVENTS } from '../config/balance';
+import { blockedEvents } from '../data/equipment';
 import { EVENT, EVENT_LIST, FRIDAY_EVENT } from '../data/events';
 import type { EventChoice, GameState } from '../types';
 import { clamp, random } from '../utils/rng';
@@ -10,8 +11,9 @@ import { calendar, DAY } from './time-engine';
 const busyStage = (s: GameState) => !!s.ticket && ['ANALYSIS', 'DEVELOPMENT', 'UNIT_TEST'].includes(s.ticket.stage);
 
 export function eligibleEvents(s: GameState) {
-  return EVENT_LIST.filter((e) => e.weight > 0 && !s.recentEvents.includes(e.id)
-    && (!e.needsTicket || busyStage(s)) && s.level >= (e.minLevel ?? 0));
+  const blocked = blockedEvents(s.equipment);
+  return EVENT_LIST.filter((e) => e.weight > 0 && !s.recentEvents.includes(e.id) && !blocked.has(e.id)
+    && (!e.needsTicket || busyStage(s)) && s.level >= (e.minLevel ?? 0) && (!e.needsEquipment || s.equipment.includes(e.needsEquipment)));
 }
 export function triggerEvent(s: GameState, id: string) {
   s.pendingEvent = { id };
