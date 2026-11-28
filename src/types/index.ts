@@ -133,6 +133,10 @@ export interface AchievementDef { id: string; name: L; desc: L }
 export interface Challenge {
   id: string;
   kind: 'choice' | 'order';
+  /** 1 = básico, 2 = intermediário, 3 = avançado. */
+  tier: 1 | 2 | 3;
+  /** Habilidades relacionadas (ids de src/data/skills). */
+  tags: string[];
   topic: L;
   question: L;
   code?: string;
