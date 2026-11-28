@@ -1,5 +1,7 @@
 import { APPROACH, COMPANY_BONUS_SHARE, DETECTION, DIFFICULTY, LATE, OFFERS, PHASES, TICKETS } from '../config/balance';
-import { CLIENTS, SUBJECTS, TEMPLATE, TICKET_TEMPLATES, TUTORIAL_TICKET, TWISTS } from '../data/tickets';
+import {
+  BUSINESS_MODULES, CLIENTS, NAMES_BR, NAMES_INTL, QUOTES, ROLES, SUBJECTS_BY_MODULE, TEMPLATE, TICKET_TEMPLATES, TUTORIAL_TICKET, TWISTS,
+} from '../data/tickets';
 import type { Approach, GameState, TestLevel, Ticket, TicketTemplate } from '../types';
 import { clamp, pick, random } from '../utils/rng';
 import { transact } from './economy-engine';
@@ -10,16 +12,31 @@ import { DAY } from './time-engine';
 const BUG_SLOTS = { easy: 2, medium: 3, hard: 4, advanced: 5, epic: 7 };
 const WORK_STAGES = ['ANALYSIS', 'DEVELOPMENT', 'UNIT_TEST'];
 const WAIT_STAGES = ['QAS', 'UAT', 'PRD'];
+/** Quantos chamados entregues por último ficam fora das novas ofertas. */
+export const RECENT_TICKETS = 4;
 
 export const isEligible = (s: GameState, t: TicketTemplate) =>
   t.skills.every((id) => s.skills.includes(id)) && s.reputation >= TICKETS[t.complexity].minRep;
+
+/** Monta a variação do chamado: tipo, módulo, assunto do módulo, quem pediu e a fala. */
+function variantOf(s: GameState, tpl: TicketTemplate, twist: (typeof TWISTS)[number], international: boolean): Ticket['variant'] {
+  const modules = tpl.module === '*' ? BUSINESS_MODULES : tpl.module.split(',');
+  const module = pick(s, modules);
+  // Chamados técnicos (BC) também atendem uma área de negócio: é dela o assunto e quem pede.
+  const area = SUBJECTS_BY_MODULE[module] ? module : pick(s, BUSINESS_MODULES);
+  const subject = pick(s, tpl.subjects ?? SUBJECTS_BY_MODULE[area]!);
+  const name = pick(s, international ? NAMES_INTL : NAMES_BR);
+  const role = pick(s, ROLES);
+  const quote = pick(s, twist.quotes && random(s) < 0.6 ? twist.quotes : QUOTES);
+  const part = (i: 0 | 1) => [twist.name[i], subject[i], module, `${name}, ${role[i].replace('{m}', area)}`, quote[i]].join('|');
+  return [part(0), part(1)];
+}
 
 export function createTicket(s: GameState, tpl: TicketTemplate, freelance = false): Ticket {
   const base = TICKETS[tpl.complexity];
   const diff = DIFFICULTY[s.difficulty];
   const tutorial = tpl.id === TUTORIAL_TICKET.id;
   const twist = tutorial ? TWISTS[0]! : pick(s, TWISTS);
-  const subject = pick(s, SUBJECTS);
   const client = pick(s, CLIENTS);
   const a = attributes(s);
   const jitter = tutorial ? 1 : 0.9 + random(s) * 0.2;
@@ -30,7 +47,7 @@ export function createTicket(s: GameState, tpl: TicketTemplate, freelance = fals
   const days = tutorial ? 10 : Math.max(2, Math.round(base.days * twist.days * diff.deadline * (freelance ? 0.9 : 1) * (1 + a.leadership / 300)));
   return {
     uid: `t${s.nextId++}`, templateId: tpl.id, client: client.name, international: client.international, freelance,
-    variant: [`${twist.name[0]}|${subject[0]}`, `${twist.name[1]}|${subject[1]}`],
+    variant: variantOf(s, tpl, twist, client.international),
     stage: 'OPEN', complexity: tpl.complexity, effort, done: 0, need: 0, deadlineDays: days, deadline: 0,
     expires: s.time + OFFERS.expiresDays * DAY, reward,
     xp: Math.round(base.xp * twist.effort * jitter), repGain: base.rep, latePenalty: Math.round(reward * 0.15),
@@ -46,13 +63,18 @@ export function refreshOffers(s: GameState) {
     if (!s.ticket && !s.offers.length) s.offers = [createTicket(s, TUTORIAL_TICKET)];
     return;
   }
-  const pool = TICKET_TEMPLATES.filter((t) => isEligible(s, t));
+  const eligible = TICKET_TEMPLATES.filter((t) => isEligible(s, t));
+  // Evita repetir o que acabou de ser entregue, se houver opção suficiente.
+  const recent = new Set(s.history.slice(0, RECENT_TICKETS).map((t) => t.templateId));
+  const fresh = eligible.filter((t) => !recent.has(t.id));
+  const pool = fresh.length >= OFFERS.max ? fresh : eligible;
   let guard = 0;
   while (s.offers.filter((t) => !t.freelance).length < OFFERS.max - 1 && guard++ < 40) {
     // Sorteio enviesado para os desafios mais complexos já desbloqueados.
     const weighted = pool.flatMap((t) => Array(Math.ceil(TICKETS[t.complexity].xp / 90)).fill(t) as TicketTemplate[]);
     const easy = !s.offers.some((t) => t.complexity === 'easy');
-    const tpl = pick(s, easy ? pool.filter((t) => t.complexity === 'easy') : weighted);
+    const easyPool = pool.some((t) => t.complexity === 'easy') ? pool : eligible;
+    const tpl = pick(s, easy ? easyPool.filter((t) => t.complexity === 'easy') : weighted);
     if (!tpl) break;
     if (s.offers.some((t) => t.templateId === tpl.id) && guard < 20) continue;
     s.offers.push(createTicket(s, tpl));

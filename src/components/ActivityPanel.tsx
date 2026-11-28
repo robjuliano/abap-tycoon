@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LuBug, LuClock, LuFlaskConical, LuRocket, LuTriangleAlert } from 'react-icons/lu';
 import { APPROACH, DETECTION, PHASES } from '../config/balance';
-import { TEMPLATE } from '../data/tickets';
+import { CLIENT, parseVariant, TEMPLATE } from '../data/tickets';
 import { SKILL } from '../data/skills';
 import { animation, setActivity } from '../engine/game-engine';
 import { studyNeed, studyRate } from '../engine/progression-engine';
@@ -27,9 +27,10 @@ const ACTIVITY: Record<AnimName, L> = {
 };
 /** Chamado dividido em "título · variação". */
 export function ticketName(t: Ticket, i: 0 | 1) {
-  const [twist, subject] = t.variant[i].split('|') as [string, string];
   const tpl = TEMPLATE[t.templateId]!;
-  return { title: tpl.title[i], twist, description: tpl.description[i].replace('{x}', subject ?? ''), subject: subject ?? '' };
+  const v = parseVariant(t.variant[i], tpl.module);
+  const sector = CLIENT[t.client]?.sector[i] ?? '';
+  return { ...v, title: tpl.title[i], description: tpl.description[i].replace('{x}', v.subject), sector };
 }
 
 function Pipeline({ stage }: { stage: TicketStage }) {
@@ -89,7 +90,7 @@ export function ActivityPanel() {
     <aside className="side">
       {status}
       <div className="card">
-        <small style={{ color: COMPLEXITY[t.complexity][1] }}>{tr(COMPLEXITY[t.complexity][0])} · {TEMPLATE[t.templateId]!.module}{t.freelance ? ' · Freelance' : ''}</small>
+        <small style={{ color: COMPLEXITY[t.complexity][1] }}>{tr(COMPLEXITY[t.complexity][0])}{name.module && ` · ${name.module}`}{t.freelance ? ' · Freelance' : ''}</small>
         <b>{name.title}</b>
         <small>{t.client} · {name.twist} · {money(payout(t))}</small>
         <Pipeline stage={t.stage} />

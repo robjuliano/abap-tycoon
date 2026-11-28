@@ -22,6 +22,8 @@ export interface TicketTemplate {
   skills: string[];
   criteria: L[];
   tags: ('dump' | 'performance' | 'zobject' | 'cleancore' | 'migration')[];
+  /** Assuntos próprios (no lugar dos do módulo), quando só alguns fazem sentido. */
+  subjects?: L[];
 }
 
 export type TicketStage =
