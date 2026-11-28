@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { LuBug, LuClock, LuFlaskConical, LuRocket, LuTriangleAlert } from 'react-icons/lu';
 import { APPROACH, DETECTION, PHASES } from '../config/balance';
 import { CLIENT, parseVariant, TEMPLATE } from '../data/tickets';
+import { COOP_PHASES, COOP_PROJECT } from '../data/coop';
 import { SKILL } from '../data/skills';
+import { stopCoopTask } from '../engine/coop-engine';
+import { phaseBlocked, phaseRatio, useOffice } from '../services/office';
 import { animation, setActivity } from '../engine/game-engine';
 import { studyNeed, studyRate } from '../engine/progression-engine';
 import { abandonTicket, clarify, incidentRisk, payout, setApproach, startTest, transport, uatApproved, workSpeed } from '../engine/ticket-engine';
@@ -65,10 +68,12 @@ export function ActivityPanel() {
       {g.activity !== 'study' && <Button kind="ghost" disabled={g.collapsed} onClick={() => act((s) => setActivity(s, 'study'))}>{tr(['Retomar estudo', 'Resume study'])}</Button>}
     </div>
   );
+  const coop = g.coopTask && <CoopCard />;
   if (!t) {
     return (
       <aside className="side">
         {status}
+        {coop}
         <div className="card">
           <b>{tr(['Nenhum chamado ativo', 'No active ticket'])}</b>
           <p>{g.offers.length ? tr([`${g.offers.length} chamado(s) esperando sua decisão.`, `${g.offers.length} ticket(s) awaiting your call.`]) : tr(['Novos chamados chegam às 8h.', 'New tickets arrive at 8 AM.'])}</p>
@@ -89,6 +94,7 @@ export function ActivityPanel() {
   return (
     <aside className="side">
       {status}
+      {coop}
       <div className="card">
         <small style={{ color: COMPLEXITY[t.complexity][1] }}>{tr(COMPLEXITY[t.complexity][0])}{name.module && ` · ${name.module}`}{t.freelance ? ' · Freelance' : ''}</small>
         <b>{name.title}</b>
@@ -144,4 +150,29 @@ function Log() {
   const { tr } = useI18n();
   const { log } = useStore().game!;
   return <div className="log">{log.slice(0, 6).map((l) => <p key={l.id} className={l.tone}><small>D{l.day}</small> {tr(l.text)}</p>)}</div>;
+}
+
+/** Projeto em equipe em que a pessoa está trabalhando agora. */
+function CoopCard() {
+  const { tr } = useI18n();
+  const g = useStore().game!;
+  const office = useOffice();
+  const task = g.coopTask!;
+  const p = office.projects.find((x) => x.id === task.project);
+  const def = p && COOP_PROJECT[p.template];
+  return (
+    <div className="card">
+      <small>🤝 {tr(['Projeto em equipe', 'Team project'])} · {tr(COOP_PHASES[task.phase]!)}</small>
+      <b>{tr(def?.title ?? ['Projeto em equipe', 'Team project'])}</b>
+      {p && <Bar value={phaseRatio(p, task.phase) * 100} color="#4cc9f0" />}
+      <small>{tr(['Horas ainda não enviadas', 'Hours not sent yet'])}: {g.coopPending.toFixed(1)}h</small>
+      {p && phaseBlocked(p, task.phase) && <small className="warn">⏸ {tr(['Fase travada: a anterior precisa avançar. Suas horas aqui não contam.', 'Phase blocked: the previous one must move ahead. Your hours here do not count.'])}</small>}
+      {!office.connected && <small className="warn">{tr(['Sem conexão com o escritório: as horas esperam para ser enviadas.', 'No connection to the office: hours wait to be sent.'])}</small>}
+      <div className="flex gap-2">
+        {g.activity !== 'work' && <Button kind="good" disabled={g.collapsed} onClick={() => act((s) => setActivity(s, 'work'))}>{tr(['Voltar ao projeto', 'Back to the project'])}</Button>}
+        <Button kind="ghost" onClick={() => act(stopCoopTask)}>{tr(g.ticket ? ['Voltar ao chamado', 'Back to the ticket'] : ['Parar', 'Stop'])}</Button>
+        <Button kind="ghost" onClick={() => store.set({ panel: 'office' })}>{tr(['Ver projeto', 'View project'])}</Button>
+      </div>
+    </div>
+  );
 }

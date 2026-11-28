@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { ACHIEVEMENTS } from '../../data/achievements';
 import { CAREER } from '../../data/career';
 import { CERT } from '../../data/certifications';
+import { COOP_PROJECT } from '../../data/coop';
 import { TEMPLATE } from '../../data/tickets';
+import { stopCoopTask } from '../../engine/coop-engine';
+import { CoopProjects } from './CoopProjects';
 import { SHIRTS } from '../../game/characters/sprite';
 import { useI18n } from '../../i18n';
 import { createOffice, EMOTES, joinOffice, leaveOffice, officeAvailable, sendEmote, useOffice, type FeedItem, type Member } from '../../services/office';
@@ -22,6 +25,12 @@ function feedText(f: FeedItem): L {
   if (f.kind === 'left') return [`${n} saiu do escritório.`, `${n} left the office.`];
   if (f.kind === 'promoted') { const t = CAREER[Number(f.ref)]?.title ?? ['?', '?']; return [`${n} foi promovido(a) a ${t[0]}! 🎉`, `${n} was promoted to ${t[1]}! 🎉`]; }
   if (f.kind === 'certified') { const c = CERT[String(f.ref)]?.name ?? ['?', '?']; return [`${n} conquistou a certificação ${c[0]}. 🎓`, `${n} earned the ${c[1]} certification. 🎓`]; }
+  if (f.kind === 'project' || f.kind === 'projectdone' || f.kind === 'projectfailed') {
+    const t = COOP_PROJECT[String(f.ref)]?.title ?? ['Projeto em equipe', 'Team project'];
+    if (f.kind === 'project') return [`${n} abriu o projeto “${t[0]}”. Prazo: 48 h. 🤝`, `${n} started the “${t[1]}” project. 48 h deadline. 🤝`];
+    if (f.kind === 'projectdone') return [`Projeto “${t[0]}” concluído pela equipe! 🏆`, `The team finished “${t[1]}”! 🏆`];
+    return [`O projeto “${t[0]}” estourou o prazo.`, `The “${t[1]}” project missed its deadline.`];
+  }
   if (f.kind === 'achievement') { const a = ACHIEVEMENTS.find((x) => x.id === f.ref)?.name ?? ['?', '?']; return [`${n} desbloqueou a conquista ${a[0]}. 🏅`, `${n} unlocked the ${a[1]} achievement. 🏅`]; }
   const t = TEMPLATE[String(f.ref)]?.title ?? ['um chamado', 'a ticket'];
   return [`${n} entregou “${t[0]}” em produção. 🚀`, `${n} shipped “${t[1]}” to production. 🚀`];
@@ -123,8 +132,10 @@ export function OfficePanel() {
             : <small>{tr(['Nada por aqui ainda.', 'Nothing here yet.'])}</small>}
         </article>
       </div>
+      <h3>🤝 {tr(['Projetos em equipe', 'Team projects'])}</h3>
+      <CoopProjects />
       <div className="flex justify-end">
-        <Button kind="ghost" onClick={() => { void leaveOffice(g).then(() => act((s) => { s.office = null; })); store.set({ panel: null }); }}>{tr(['Sair do escritório', 'Leave the office'])}</Button>
+        <Button kind="ghost" onClick={() => { void leaveOffice(g).then(() => act((s) => { s.office = null; if (s.coopTask) stopCoopTask(s); })); store.set({ panel: null }); }}>{tr(['Sair do escritório', 'Leave the office'])}</Button>
       </div>
     </div>
   );

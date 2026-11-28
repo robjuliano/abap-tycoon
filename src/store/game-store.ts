@@ -93,7 +93,7 @@ export function act<R>(fn: (draft: GameState) => R): R | undefined {
 
 /** Liga (ou desliga) o escritório compartilhado do jogo aberto. */
 function connectOffice() {
-  void openOffice(() => store.get().game, () => act((s) => { s.office = null; }));
+  void openOffice(() => store.get().game, act);
 }
 
 function enter(game: GameState) {

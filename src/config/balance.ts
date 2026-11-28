@@ -90,4 +90,9 @@ export const STUDY_HOURS = [0, 5, 10, 16, 24];
 export const EVENTS = { hourlyChance: 0.035, minGapHours: 18, fridayChance: 0.35 };
 export const CHALLENGES = { perDay: 3, xp: 30, focusHours: 6, focusBoost: 1.15, knownChance: 0.7 };
 /** Provas de certificação: 10 questões, aprovação com 70%, nova tentativa 7 dias depois pela metade do preço. */
+/**
+ * Projetos em equipe (multiplayer B2). Pagamento por hora posta no projeto, um pouco acima de um épico
+ * pela empresa, com bônus por colega que também trabalhou. `minSend`: horas mínimas por envio ao servidor.
+ */
+export const COOP = { moneyPerHour: 95, xpPerHour: 16, rep: 4, teamBonus: 0.1, minSend: 0.25 };
 export const EXAM = { questions: 10, passShare: 0.7, retryDays: 7, retryPriceShare: 0.5, freelanceBonusPerCert: 0.04 };

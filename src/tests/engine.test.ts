@@ -20,7 +20,7 @@ const game = (seed = 42, tutorial = false) => createGame(hero, 'normal', seed, t
 test('conteúdo mínimo e referências válidas', () => {
   assert.ok(TICKET_TEMPLATES.length >= 25);
   assert.ok(EVENT_LIST.length >= 20);
-  assert.equal(ACHIEVEMENTS.length, 16);
+  assert.equal(ACHIEVEMENTS.length, 17);
   assert.equal(CAREER.length, 12);
   for (const t of TICKET_TEMPLATES) for (const s of t.skills) assert.ok(SKILL[s], `${t.id}: ${s}`);
   for (const s of SKILLS) for (const r of s.requires) assert.ok(SKILL[r], `${s.id}: ${r}`);
