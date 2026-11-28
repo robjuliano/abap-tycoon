@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { COFFEE, EXAM, LEISURE_COST_PER_HOUR } from '../../config/balance';
+import { COFFEE, EXAM, INDEPENDENT, LEISURE_COST_PER_HOUR } from '../../config/balance';
 import { ACHIEVEMENTS } from '../../data/achievements';
 import { CAREER, MAX_PLAYABLE } from '../../data/career';
 import { CERTIFICATIONS, TRACKS } from '../../data/certifications';
 import { EQUIPMENT } from '../../data/equipment';
 import { BOOSTS, CONSUMABLES, SUBSCRIPTIONS } from '../../data/services';
-import { buyEquipment, consumableBlock, examPassMark, monthlyExpenses, salary, subscribe, subscriptionCost, unsubscribe, useConsumable } from '../../engine/economy-engine';
+import { buyEquipment, consumableBlock, examPassMark, independent, independentCosts, slowMonth, monthlyExpenses, salary, subscribe, subscriptionCost, unsubscribe, useConsumable } from '../../engine/economy-engine';
 import { drawExam, drinkCoffee, setActivity } from '../../engine/game-engine';
 import { averageRating, certificationBlock, examPrice, promote, promotionRequirements } from '../../engine/progression-engine';
 import { calendar } from '../../engine/time-engine';
@@ -107,11 +107,12 @@ export function CareerPanel() {
       <div className="mb-3 flex justify-end"><Button kind="ghost" onClick={() => store.set({ panel: 'ranking' })}>🏆 {tr(['Ver ranking geral', 'View global ranking'])}</Button></div>
       <div className="grid gap-3 md:grid-cols-2">
         <article className="card">
-          {g.level >= MAX_PLAYABLE ? <><b>🏆 {tr(['Objetivo alcançado', 'Goal reached'])}</b><p>{tr([`Você é ${CAREER[g.level]!.title[0]}. Consultor independente, fundador e CEO chegam em futuras expansões.`, `You are ${CAREER[g.level]!.title[1]}. Independent consultant, founder and CEO arrive in future expansions.`])}</p><p>{tr(['Curtiu chegar até aqui? Apoie o jogo para ajudar a criar os próximos cargos.', 'Enjoyed getting here? Support the game to help build the next roles.'])}</p><SupportButton /></> : (
+          {g.level >= MAX_PLAYABLE ? <><b>🏆 {tr(['Objetivo alcançado', 'Goal reached'])}</b><p>{tr([`Você é ${CAREER[g.level]!.title[0]}. Fundador de consultoria e CEO chegam em futuras expansões.`, `You are ${CAREER[g.level]!.title[1]}. Consultancy founder and CEO arrive in future expansions.`])}</p><p>{tr(['Curtiu chegar até aqui? Apoie o jogo para ajudar a criar os próximos cargos.', 'Enjoyed getting here? Support the game to help build the next roles.'])}</p><SupportButton /></> : (
             <>
               <b>{tr(['Próxima promoção', 'Next promotion'])}: {tr(CAREER[g.level + 1]!.title)}</b>
               {reqs.map((r) => <div key={r.label[0]}><div className="row"><span>{r.ok ? '✅' : '⬜'} {tr(r.label)}</span><b>{Math.floor(r.have * 10) / 10} / {r.need}</b></div><Bar value={(r.have / r.need) * 100} color={r.ok ? '#7ee787' : '#ffd166'} /></div>)}
-              <Button kind="good" disabled={reqs.some((r) => !r.ok)} onClick={() => { act(promote); store.set({ panel: null }); }}>{tr(['Pedir promoção', 'Request promotion'])}</Button>
+              {g.level + 1 === INDEPENDENT.level && <p className="note">{tr(['Próximo passo: sair da empresa e abrir a sua. Sem salário, você vive dos contratos que fechar, paga imposto e escolhe os clientes.', 'Next step: leave the company and start your own. No salary: you live off the contracts you close, pay taxes and choose your clients.'])}</p>}
+              <Button kind="good" disabled={reqs.some((r) => !r.ok)} onClick={() => { act(promote); store.set({ panel: null }); }}>{g.level + 1 === INDEPENDENT.level ? tr(['Pedir demissão e abrir a empresa', 'Resign and start your company']) : tr(['Pedir promoção', 'Request promotion'])}</Button>
               <small>{tr(['Salário atual', 'Current salary'])}: {money(salary(g))}</small>
             </>
           )}
@@ -149,13 +150,17 @@ export function FinancePanel() {
   const { tr, money } = useI18n();
   const g = useStore().game!;
   const cards: [L, string][] = [
-    [['Saldo', 'Balance'], money(g.money)], [['Salário mensal', 'Monthly salary'], money(salary(g))],
+    [['Saldo', 'Balance'], money(g.money)],
+    independent(g) ? [['Faturado no mês', 'Billed this month'], money(g.monthBilled)] : [['Salário mensal', 'Monthly salary'], money(salary(g))],
     [['Despesas mensais', 'Monthly expenses'], money(monthlyExpenses(g))], [['Próximo pagamento', 'Next payday'], `${calendar(g.time).daysToPay} ${tr(['dia(s)', 'day(s)'])}`],
   ];
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-4">{cards.map(([label, v]) => <article key={label[0]} className="card"><small>{tr(label)}</small><b>{v}</b></article>)}</div>
-      <p className="note">{tr(['Empregado: salário + bônus por entrega (40% do valor) e bônus mensal com média ★4. Freelances pagam o valor integral. Dívidas abaixo de −R$ 1.500 são renegociadas, com perda de reputação.', 'Employed: salary + delivery bonus (40% of value) and a monthly bonus at ★4 average. Freelance pays in full. Debt below −R$ 1,500 is renegotiated at a reputation cost.'])}</p>
+      <p className="note">{independent(g)
+        ? tr([`Consultor independente: sem salário. Cada contrato entra inteiro; no dia de pagamento saem ${INDEPENDENT.tax * 100}% de impostos sobre o faturado (agora ${money(independentCosts(g).tax)}), ${money(INDEPENDENT.fixedCosts)} de custos da empresa e as despesas.${slowMonth(g) ? ' Este é um mês fraco.' : ''}`,
+          `Independent consultant: no salary. Each contract comes in whole; on payday, ${INDEPENDENT.tax * 100}% tax on billing (now ${money(independentCosts(g).tax)}), ${money(INDEPENDENT.fixedCosts)} in company costs and your expenses go out.${slowMonth(g) ? ' This is a slow month.' : ''}`])
+        : tr(['Empregado: salário + bônus por entrega (40% do valor) e bônus mensal com média ★4. Freelances pagam o valor integral. Dívidas abaixo de −R$ 1.500 são renegociadas, com perda de reputação.', 'Employed: salary + delivery bonus (40% of value) and a monthly bonus at ★4 average. Freelance pays in full. Debt below −R$ 1,500 is renegotiated at a reputation cost.'])}</p>
       <div className="row"><span>{tr(['Total recebido', 'Total earned'])}</span><b>{money(g.stats.earned)}</b></div>
       <div className="row"><span>{tr(['Total gasto', 'Total spent'])}</span><b>{money(g.stats.spent)}</b></div>
       <h3>{tr(['Extrato', 'Statement'])}</h3>

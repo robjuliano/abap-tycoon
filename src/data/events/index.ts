@@ -11,6 +11,20 @@ const ev = (id: string, weight: number, title: L, text: L, choices: EventChoice[
 export const FRIDAY_EVENT = 'friday';
 
 export const EVENT_LIST: GameEventDef[] = [
+  // Consultor independente.
+  ev('slowmarket', 5, ['Agenda vazia', 'Empty calendar'], ['Ninguém respondeu as suas mensagens esta semana. Os clientes estão segurando orçamento.', 'Nobody answered your messages this week. Clients are holding back their budgets.'], [
+    k(['Ligar para clientes antigos', 'Call former clients'], 'negotiation', 60, { market: 1, rep: 2, hours: 3, freelance: true }, ['Dois clientes antigos tinham demanda guardada. A agenda voltou a encher.', 'Two former clients had work on hold. Your calendar is filling up again.'], { stress: 8, hours: 3 }, ['Muita conversa, nenhum contrato. Ainda.', 'Lots of talk, no contracts. Yet.'], 'consulting'),
+    c(['Publicar um artigo técnico', 'Publish a technical article'], { xp: 90, rep: 3, hours: 4 }, ['O artigo rodou bastante. Leads chegam com o tempo.', 'The article got shared a lot. Leads will come in time.']),
+    c(['Aproveitar para descansar', 'Take the chance to rest'], { energy: 25, stress: -12, market: -1 }, ['Descansou, mas o mês vai ser magro.', 'You rested, but it will be a lean month.']),
+  ], { minLevel: 9 }),
+  ev('latepayment', 5, ['Pagamento atrasado', 'Late payment'], ['Um cliente avisou que a fatura do mês passado vai atrasar “só uns dias”.', 'A client says last month’s invoice will be late, “just a few days”.'], [
+    k(['Cobrar com firmeza e educação', 'Chase it, firm but polite'], 'negotiation', 55, { money: 600, stress: 3 }, ['Pagaram em dia e ainda mandaram os juros do contrato.', 'They paid on time, contract interest included.'], { money: -900, stress: 10 }, ['Atrasou mesmo. Você entrou no cheque especial.', 'It was late anyway. You went into overdraft.']),
+    c(['Aceitar o atraso', 'Accept the delay'], { money: -700, stress: 6, rep: 1 }, ['O cliente ficou grato. Seu banco, nem tanto.', 'The client was grateful. Your bank, less so.']),
+  ], { minLevel: 9 }),
+  ev('taxletter', 4, ['Carta da Receita', 'Letter from the tax office'], ['Chegou uma notificação: uma divergência na declaração da sua empresa.', 'A notice arrived: a mismatch in your company’s tax return.'], [
+    c(['Passar para o contador', 'Hand it to the accountant'], { money: -500, stress: -2, hours: 1 }, ['Resolvido em uma tarde, por uma taxa honesta.', 'Sorted in an afternoon, for a fair fee.']),
+    k(['Resolver sozinho', 'Handle it yourself'], 'functional', 60, { stress: 4, hours: 4, xp: 40 }, ['Era um erro de digitação. Corrigido sem multa.', 'It was a typo. Fixed with no fine.'], { money: -1800, stress: 15, hours: 6 }, ['Multa e juros. Da próxima vez, o contador.', 'Fine and interest. Next time, the accountant.'], 'fi'),
+  ], { minLevel: 9 }),
   // Especialista e Arquiteto.
   ev('designreview', 7, ['Revisão de design', 'Design review'], ['O time apresenta a solução de um projeto grande. Você vê um acoplamento perigoso no centro de tudo.', 'The team presents a big project’s solution. You spot a dangerous coupling at its core.'], [
     k(['Apontar e propor alternativa', 'Point it out and propose an alternative'], 'communication', 55, { rep: 4, xp: 120, hours: 2 }, ['A equipe adotou a alternativa. Meses de dor evitados.', 'The team adopted the alternative. Months of pain avoided.'], { rep: -2, stress: 10, hours: 2 }, ['A discussão esquentou e ninguém mudou de ideia.', 'The discussion got heated and nobody changed their mind.'], 'leadership'),

@@ -1,10 +1,10 @@
-import { DIFFICULTY, ECONOMY, EXAM } from '../config/balance';
+import { DIFFICULTY, ECONOMY, EXAM, INDEPENDENT } from '../config/balance';
 import { CERT } from '../data/certifications';
 import { GEAR } from '../data/equipment';
 import { CONSUMABLE, SUBSCRIPTION } from '../data/services';
 import { SKILL } from '../data/skills';
 import type { GameState, L } from '../types';
-import { clamp } from '../utils/rng';
+import { clamp, random } from '../utils/rng';
 import { join, notify } from './feedback';
 import { averageRating, certificationBlock, coursePrice, examPrice } from './progression-engine';
 
@@ -16,7 +16,11 @@ export function transact(s: GameState, amount: number, label: L) {
   else s.stats.spent -= value;
   s.ledger = [{ day: Math.floor(s.time / 1440) + 1, label, amount: value }, ...s.ledger].slice(0, 60);
 }
-export const salary = (s: GameState) => ECONOMY.salary[s.level]! + s.salaryBonus;
+export const independent = (s: GameState) => s.level >= INDEPENDENT.level;
+export const salary = (s: GameState) => (independent(s) ? 0 : ECONOMY.salary[s.level]! + s.salaryBonus);
+export const slowMonth = (s: GameState) => independent(s) && s.slowUntil > s.time;
+/** Imposto e custos fixos que o consultor independente paga no próximo dia de pagamento. */
+export const independentCosts = (s: GameState) => ({ tax: Math.round(s.monthBilled * INDEPENDENT.tax), fixed: INDEPENDENT.fixedCosts });
 export function monthlyExpenses(s: GameState) {
   const living = ECONOMY.livingCost + ECONOMY.livingCostPerLevel * s.level;
   const upkeep = s.equipment.reduce((sum, id) => sum + (GEAR[id]?.upkeep ?? 0), 0);
@@ -25,6 +29,7 @@ export function monthlyExpenses(s: GameState) {
 /** Soma das assinaturas ativas (cobradas todo dia de pagamento). */
 export const subscriptionCost = (s: GameState) => s.subscriptions.reduce((sum, id) => sum + (SUBSCRIPTION[id]?.price ?? 0), 0);
 export function payday(s: GameState) {
+  if (independent(s)) { independentPayday(s); return; }
   transact(s, salary(s), ['Salário', 'Salary']);
   const recent = s.history.slice(0, 6);
   if (recent.length >= 3 && recent.reduce((a, t) => a + (t.rating ?? 0), 0) / recent.length >= 4 && averageRating(s) > 0) {
@@ -33,6 +38,20 @@ export function payday(s: GameState) {
   transact(s, -monthlyExpenses(s), ['Despesas do mês', 'Monthly expenses']);
   if (s.subscriptions.length) transact(s, -subscriptionCost(s), ['Assinaturas', 'Subscriptions']);
   notify(s, join('Dia de pagamento: salário e despesas processados.', 'Payday: salary and expenses processed.'), 'info', 'buy');
+}
+/** Sem salário: paga imposto sobre o faturado, os custos da empresa e as despesas; sorteia o próximo mês. */
+function independentPayday(s: GameState) {
+  const { tax, fixed } = independentCosts(s);
+  if (tax) transact(s, -tax, [`Impostos (${INDEPENDENT.tax * 100}% do faturado)`, `Taxes (${INDEPENDENT.tax * 100}% of billing)`]);
+  transact(s, -fixed, ['Custos da empresa (contador, pró-labore)', 'Company costs (accountant, owner’s pay)']);
+  transact(s, -monthlyExpenses(s), ['Despesas do mês', 'Monthly expenses']);
+  if (s.subscriptions.length) transact(s, -subscriptionCost(s), ['Assinaturas', 'Subscriptions']);
+  const billed = s.monthBilled;
+  s.monthBilled = 0;
+  if (random(s) < INDEPENDENT.slowChance) {
+    s.slowUntil = s.time + INDEPENDENT.slowDays * 1440;
+    notify(s, join(`Fechamento: R$ ${Math.round(billed)} faturados. O mercado esfriou: este mês deve chegar menos cliente.`, `Month closed: R$ ${Math.round(billed)} billed. The market cooled down: fewer clients this month.`), 'bad', 'error');
+  } else notify(s, join(`Fechamento do mês: R$ ${Math.round(billed)} faturados, impostos e custos pagos.`, `Month closed: R$ ${Math.round(billed)} billed, taxes and costs paid.`), 'info', 'buy');
 }
 /** Rede de segurança: dívidas nunca travam a partida. */
 export function rescue(s: GameState) {

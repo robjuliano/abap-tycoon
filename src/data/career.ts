@@ -28,7 +28,8 @@ export const CAREER: CareerLevel[] = [
     req: { ...r(7200, 74, 64, 40, 3.8, 54, 5, 3), epics: 2, skills: ['cds', 'rap'] } },
   { title: ['Arquiteto SAP', 'SAP Architect'], playable: true,
     req: { ...r(9800, 84, 72, 48, 4, 66, 6, 4), epics: 4, skills: ['cds', 'rap', 'abapcloud', 'cleancore'], topCerts: 1 } },
-  { title: ['Consultor independente', 'Independent consultant'], playable: false },
+  { title: ['Consultor independente', 'Independent consultant'], playable: true,
+    req: { ...r(13000, 90, 78, 58, 4.1, 80, 7, 5), epics: 6, skills: ['negotiation', 'consulting'] } },
   { title: ['Fundador de consultoria', 'Consultancy founder'], playable: false },
   { title: ['CEO', 'CEO'], playable: false },
 ];
