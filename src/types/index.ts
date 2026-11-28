@@ -201,6 +201,12 @@ export interface GameState {
   examFails: Record<string, number>;
   /** Código do escritório compartilhado (multiplayer), ou null. */
   office: string | null;
+  /** Fase de projeto em equipe em que a pessoa está trabalhando (o chamado espera). */
+  coopTask: { project: string; phase: number } | null;
+  /** Horas de projeto em equipe ainda não enviadas ao servidor. */
+  coopPending: number;
+  /** Projetos em equipe cuja recompensa já foi recebida. */
+  coopClaimed: string[];
   equipment: string[];
   /** Assinaturas mensais ativas (src/data/services). */
   subscriptions: string[];
@@ -224,6 +230,8 @@ export interface GameState {
     incidents: number; coffees: number; earned: number; spent: number;
     /** Chamados épicos entregues (requisito dos cargos 8 e 9). */
     epics: number;
+    /** Projetos em equipe concluídos. */
+    coop: number;
   };
   ledger: { day: number; label: L; amount: number }[];
   achievements: string[];

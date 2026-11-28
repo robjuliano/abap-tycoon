@@ -9,11 +9,12 @@ import { payday, rescue, transact } from './economy-engine';
 import { rollEvent } from './event-engine';
 import { join, notify } from './feedback';
 import { attributes, canLearn, checkAchievements, gear, progressStudy, unlock } from './progression-engine';
+import { progressCoop } from './coop-engine';
 import { createTicket, progressPipeline, progressWork, refreshOffers } from './ticket-engine';
 import { calendar, DAY } from './time-engine';
 import { advanceTutorial } from './tutorial';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /** Id aleatório da carreira para o ranking (não usa a semente: não pode ser previsível). */
 export function newRunId(): string {
@@ -29,10 +30,10 @@ export function createGame(character: Character, difficulty: Difficulty = 'norma
     base: { ...START.attributes, abap: START.attributes.abap - 3 }, // a habilidade inicial soma +3
     salaryBonus: 0, activity: 'idle', resume: 'idle', overnight: false, busyUntil: 0, collapsed: false, emote: null,
     coffeeToday: 0, coffeeUntil: 0, focusUntil: 0, wateredDay: 0,
-    skills: [...START.skills], studying: null, study: {}, courses: [], certifications: [], examFails: {}, office: null, equipment: [], subscriptions: [], cooldowns: {}, boosts: {},
+    skills: [...START.skills], studying: null, study: {}, courses: [], certifications: [], examFails: {}, office: null, coopTask: null, coopPending: 0, coopClaimed: [], equipment: [], subscriptions: [], cooldowns: {}, boosts: {},
     offers: [], ticket: null, history: [], pendingEvent: null, eventResult: null, lastEventAt: 0, recentEvents: [],
     challengeDay: 1, challengesToday: 0, seenChallenges: [],
-    stats: { completed: 0, ratingSum: 0, zeroDefect: 0, dumps: 0, performance: 0, cleancore: 0, challenges: 0, transports: 0, incidents: 0, coffees: 0, earned: 0, spent: 0, epics: 0 },
+    stats: { completed: 0, ratingSum: 0, zeroDefect: 0, dumps: 0, performance: 0, cleancore: 0, challenges: 0, transports: 0, incidents: 0, coffees: 0, earned: 0, spent: 0, epics: 0, coop: 0 },
     ledger: [], achievements: [], tutorial: tutorial ? 0 : -1, goalReached: false, goalSeen: false, log: [], notices: [],
     runId: newRunId(), levelDay: 1,
   };
@@ -138,6 +139,7 @@ export function animation(s: GameState): AnimName {
   if (s.energy < 20 || s.stress > 85) return 'tired';
   if (s.busyUntil > s.time) return 'incident';
   if (s.activity === 'study') return 'study';
+  if (s.activity === 'work' && s.coopTask) return 'type';
   if (s.activity === 'work' && s.ticket) {
     if (s.ticket.stage === 'ANALYSIS' || s.ticket.stage === 'UNIT_TEST') return 'work';
     if (s.ticket.stage === 'DEVELOPMENT') return 'type';
@@ -145,6 +147,7 @@ export function animation(s: GameState): AnimName {
   return 'idle';
 }
 export function isWorking(s: GameState) {
+  if (s.activity === 'work' && s.coopTask) return true;
   const t = s.ticket;
   return s.activity === 'work' && !!t && (t.stage === 'ANALYSIS' || t.stage === 'DEVELOPMENT' || (t.stage === 'UNIT_TEST' && !!t.testLevel));
 }
@@ -189,7 +192,7 @@ function step(s: GameState, minutes: number) {
   s.energy = clamp(s.energy + energy * hours);
   s.stress = clamp(s.stress + stress * hours);
 
-  if (working) progressWork(s, hours);
+  if (working) { if (s.coopTask) progressCoop(s, hours); else progressWork(s, hours); }
   if (studying) progressStudy(s, hours);
   progressPipeline(s, hours);
 

@@ -24,4 +24,5 @@ export const ACHIEVEMENTS: Def[] = [
   a('specialist', 'Go-to Specialist', 'Chegue a Especialista ABAP.', 'Reach ABAP Specialist.', (s) => s.level >= 7),
   a('architect', 'Big Picture', 'Chegue a Arquiteto SAP.', 'Reach SAP Architect.', (s) => s.level >= 8),
   a('epics', 'Epic Builder', 'Entregue 5 chamados épicos.', 'Deliver 5 epic tickets.', (s) => s.stats.epics >= 5),
+  a('teamwork', 'Squad Goals', 'Conclua um projeto em equipe.', 'Finish a team project.', (s) => s.stats.coop >= 1),
 ];

@@ -34,6 +34,8 @@ export const MIGRATIONS: Record<number, (s: Json) => Json> = {
   }),
   // v6: sem escritório compartilhado.
   6: (s) => ({ ...s, version: 7, office: null }),
+  // v7: sem projetos em equipe.
+  7: (s) => ({ ...s, version: 8, coopTask: null, coopPending: 0, coopClaimed: [], stats: { ...(s.stats as object), coop: 0 } }),
 };
 
 export function serialize(state: GameState): string {
@@ -96,6 +98,10 @@ export function parseSave(text: string): GameState {
   s.boosts = times(s.boosts, (id) => !!BOOSTS[id]);
   s.certifications = strings(s.certifications, (id) => !!CERT[id]);
   if (s.office !== null && (typeof s.office !== 'string' || !/^[A-Z2-9]{6}$/.test(s.office))) s.office = null;
+  const task = s.coopTask as unknown as { project?: unknown; phase?: unknown } | null;
+  if (task !== null && (typeof task?.project !== 'string' || !/^[a-f0-9]{8}$/.test(task.project) || !Number.isInteger(task.phase) || (task.phase as number) < 0 || (task.phase as number) > 3)) s.coopTask = null;
+  if (!Number.isFinite(s.coopPending) || s.coopPending < 0) s.coopPending = 0;
+  s.coopClaimed = strings(s.coopClaimed).slice(0, 50);
   s.examFails = Object.fromEntries(Object.entries(s.examFails).filter(([id, t]) => !!CERT[id] && Number.isFinite(t)));
   s.achievements = strings(s.achievements, (id) => ACHIEVEMENTS.some((a) => a.id === id));
   s.recentEvents = strings(s.recentEvents);

@@ -16,7 +16,8 @@ import { Celebration, ChallengeModal, EventModal, ExamModal, TutorialCard } from
 /** "Trabalhar": sem chamado ativo leva à fila. */
 export function work() {
   const g = store.get().game!;
-  if (!g.ticket) store.set({ panel: 'tickets' });
+  if (g.coopTask) act((s) => setActivity(s, 'work'));
+  else if (!g.ticket) store.set({ panel: 'tickets' });
   else act((s) => setActivity(s, 'work'));
 }
 export function GameScreen() {

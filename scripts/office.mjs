@@ -15,9 +15,20 @@ export const MAX_LEVEL = 8;
 export const ACTIVITIES = ['idle', 'work', 'study', 'rest', 'sleep', 'leisure'];
 export const EMOTES = ['wave', 'coffee', 'party', 'help', 'fire', 'thumbs'];
 /** O texto do mural é montado pelo jogo a partir de `kind` + `ref`; ninguém digita texto livre. */
-export const FEED_KINDS = ['delivered', 'promoted', 'certified', 'achievement', 'joined', 'left'];
+export const FEED_KINDS = ['delivered', 'promoted', 'certified', 'achievement', 'joined', 'left', 'project', 'projectdone', 'projectfailed'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O e 1/I, para ditar o código sem erro
 export const HEARTBEAT_MS = 25_000;
+
+// Projetos em equipe (B2): quatro fases em fila (análise, desenvolvimento, testes, transporte). Todas
+// recebem horas ao mesmo tempo, mas uma fase nunca passa à frente da anterior (em proporção).
+export const PROJECT_SIZES = { m: 120, l: 200, xl: 320 };
+export const PHASE_SHARES = [0.15, 0.5, 0.25, 0.1];
+export const PROJECT_HOURS = 48; // prazo em horas reais
+export const MAX_OPEN_PROJECTS = 2;
+export const KEEP_CLOSED_DAYS = 7;
+/** Teto de plausibilidade: horas de jogo por segundo real (8x e produtividade alta) e folga por envio. */
+export const MAX_HOURS_PER_SECOND = 8;
+export const BURST_HOURS = 6;
 
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
@@ -38,7 +49,7 @@ export function validateMember(body) {
 
 /** Item do mural vindo do cliente: tipo conhecido e referência curta (id de chamado, cargo, certificação...). */
 export function validateFeed(body) {
-  if (!FEED_KINDS.includes(body?.kind) || body.kind === 'joined' || body.kind === 'left') return 'tipo inválido';
+  if (!['delivered', 'promoted', 'certified', 'achievement'].includes(body?.kind)) return 'tipo inválido';
   const ref = body.ref;
   if (body.kind === 'promoted' ? !int(ref, 1, MAX_LEVEL) : typeof ref !== 'string' || !/^[a-z0-9]{1,24}$/.test(ref)) return 'referência inválida';
   return { kind: body.kind, ref };
@@ -95,7 +106,88 @@ export class Offices {
       who: id, name: m.name, company: m.company, look: m.look, level: m.level,
       online: !!live?.has(id), status: live?.get(id)?.status ?? null,
     }));
-    return { code, you: who, key: this.key(code, who), members, feed: office.feed };
+    return { code, you: who, key: this.key(code, who), members, feed: office.feed, projects: this.projects(code) };
+  }
+
+  /** Projetos abertos e os encerrados há menos de uma semana (para cada um receber a sua parte). */
+  projects(code, now = Date.now()) {
+    const office = this.data.offices[code];
+    this.expire(code, now);
+    return (office.projects ?? []).filter((p) => p.status === 'open' || now - p.closedAt < KEEP_CLOSED_DAYS * 86_400_000);
+  }
+
+  /** Marca como falhos os projetos com prazo vencido. */
+  expire(code, now = Date.now()) {
+    const office = this.data.offices[code];
+    let changed = false;
+    for (const p of office.projects ?? []) {
+      if (p.status === 'open' && now > p.deadline) {
+        p.status = 'failed'; p.closedAt = now; changed = true;
+        this.pushFeed(code, { who: p.by, name: '', kind: 'projectfailed', ref: p.template }, now);
+        this.broadcast(code, 'project', p);
+      }
+    }
+    office.projects = (office.projects ?? []).filter((p) => p.status === 'open' || now - p.closedAt < KEEP_CLOSED_DAYS * 86_400_000);
+    return changed;
+  }
+
+  async propose(runId, code, template, size, now = Date.now()) {
+    await this.load();
+    const who = whoOf(runId);
+    const office = this.data.offices[code];
+    if (!office?.members[who]) return 'você não está neste escritório';
+    if (typeof template !== 'string' || !/^[a-z0-9]{1,24}$/.test(template)) return 'projeto inválido';
+    if (!Object.hasOwn(PROJECT_SIZES, size)) return 'tamanho inválido';
+    this.expire(code, now);
+    const open = (office.projects ?? []).filter((p) => p.status === 'open');
+    if (open.length >= MAX_OPEN_PROJECTS) return 'já há projetos demais em andamento';
+    if (open.some((p) => p.template === template)) return 'esse projeto já está em andamento';
+    const total = PROJECT_SIZES[size];
+    const project = {
+      id: randomBytes(4).toString('hex'), template, size, by: who, created: now, deadline: now + PROJECT_HOURS * 3_600_000,
+      phases: PHASE_SHARES.map((share) => ({ need: Math.round(total * share), done: {} })), status: 'open', closedAt: 0,
+    };
+    office.projects = [project, ...(office.projects ?? [])];
+    this.pushFeed(code, { who, name: office.members[who].name, kind: 'project', ref: template }, now);
+    this.broadcast(code, 'project', project);
+    await this.persist();
+    return project;
+  }
+
+  /**
+   * Soma horas de trabalho de `who` numa fase. Devolve quantas horas foram aceitas: o envio é cortado pelo
+   * teto de plausibilidade (tempo real desde o último envio) e por não poder passar da fase anterior.
+   */
+  async work(runId, code, projectId, phase, hours, now = Date.now()) {
+    await this.load();
+    const who = whoOf(runId);
+    const office = this.data.offices[code];
+    if (!office?.members[who]) return 'você não está neste escritório';
+    if (!Number.isInteger(phase) || phase < 0 || phase > 3) return 'fase inválida';
+    if (typeof hours !== 'number' || !Number.isFinite(hours) || hours <= 0 || hours > 100) return 'horas inválidas';
+    this.expire(code, now);
+    const project = (office.projects ?? []).find((p) => p.id === projectId);
+    if (!project) return 'projeto não encontrado';
+    if (project.status !== 'open') return { accepted: 0, project };
+    project.last ??= {};
+    const since = project.last[who] ?? project.created;
+    const plausible = ((now - since) / 1000) * MAX_HOURS_PER_SECOND + BURST_HOURS;
+    const sum = (ph) => Object.values(ph.done).reduce((a, b) => a + b, 0);
+    const ratio = (i) => Math.min(1, sum(project.phases[i]) / project.phases[i].need);
+    const ph = project.phases[phase];
+    const cap = phase === 0 ? ph.need : ratio(phase - 1) * ph.need;
+    const accepted = Math.max(0, Math.min(hours, plausible, cap - sum(ph)));
+    project.last[who] = now;
+    if (accepted > 0) {
+      ph.done[who] = Math.round(((ph.done[who] ?? 0) + accepted) * 100) / 100;
+      if (project.phases.every((p) => sum(p) >= p.need - 1e-6)) {
+        project.status = 'done'; project.closedAt = now;
+        this.pushFeed(code, { who, name: office.members[who].name, kind: 'projectdone', ref: project.template }, now);
+      }
+      this.broadcast(code, 'project', project);
+      await this.persist();
+    }
+    return { accepted: Math.round(accepted * 100) / 100, project };
   }
 
   pushFeed(code, item, now = Date.now()) {
@@ -230,6 +322,7 @@ export class Offices {
   }
 
   ping() {
+    for (const code of this.live.keys()) if (this.data?.offices[code] && this.expire(code)) void this.persist();
     for (const live of this.live.values()) for (const { res } of live.values()) res.write(': ping\n\n');
   }
 }
@@ -260,7 +353,7 @@ function readJson(req) {
 
 /** Atende /api/office (POST com `action`) e /api/office/stream (SSE). Devolve false para outras URLs. */
 export function officeHandler(offices) {
-  const limits = { create: limiter(5), join: limiter(2), hello: limiter(2), leave: limiter(2), status: limiter(4), feed: limiter(1), emote: limiter(2) };
+  const limits = { create: limiter(5), join: limiter(2), hello: limiter(2), leave: limiter(2), status: limiter(4), feed: limiter(1), emote: limiter(2), propose: limiter(5), work: limiter(3) };
   const timer = setInterval(() => offices.ping(), HEARTBEAT_MS);
   timer.unref?.();
   return async (req, res) => {
@@ -295,6 +388,8 @@ export function officeHandler(offices) {
       } else if (action === 'leave') result = await offices.leave(id, code);
       else if (action === 'status') result = await offices.status(id, code, body.activity, body.level);
       else if (action === 'emote') result = await offices.emote(id, code, body.emote);
+      else if (action === 'propose') result = await offices.propose(id, code, body.template, body.size);
+      else if (action === 'work') result = await offices.work(id, code, body.project, body.phase, body.hours);
       else {
         const item = validateFeed(body);
         result = typeof item === 'string' ? item : await offices.feed(id, code, item);

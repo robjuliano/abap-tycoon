@@ -57,6 +57,10 @@
   .emote:hover:not(:disabled) { transform: translateY(-2px); } .emote:disabled { opacity: .4; cursor: default; }
   .feed li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; } .feed li small { color: var(--muted); white-space: nowrap; }
   .note.bad { color: #ff8fa3; }
+  .coop-phase { display: flex; flex-direction: column; gap: 3px; } .coop-phase small { color: var(--muted); }
+  .coop-phase small.on { color: var(--accent); font-weight: 600; }
+  small.warn, .warn { color: #ffd166; }
+  .select { padding: 7px 10px; border-radius: 8px; border: 2px solid var(--ink); background: var(--ink); color: var(--text); font: inherit; }
   @keyframes pop { from { transform: scale(.2); } to { transform: scale(1); } }
   .track { margin-top: 6px; } .track .track-name { display: block; opacity: .75; font-weight: 600; margin-bottom: 2px; }
   .card.owned { border-color: var(--accent); }
