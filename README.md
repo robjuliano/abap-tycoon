@@ -32,6 +32,11 @@ O ranking geral (`/api/ranking`, em [scripts/ranking.mjs](scripts/ranking.mjs)) 
 `ranking.json`, ao lado do site no servidor, e o deploy não mexe nele. A ordem é cargo mais alto e, no empate, menos dias de carreira.
 Aberto como arquivo local (`file://`), o jogo funciona, mas sem ranking. No `npm run dev` o ranking fica em `.dev-ranking.json`.
 
+Estatísticas de uso ([scripts/analytics.mjs](scripts/analytics.mjs)): o jogo envia `open`, `new`, `level` e `play`
+(a cada 5 min jogados) para `/api/event`. O servidor guarda só contagens por dia em `analytics.json`, sem cookies, sem IP e
+sem identificador; visitantes únicos usam um hash com sal diário que fica só na memória. Respeita "Não rastrear"/GPC e a
+opção em Configurações. Para ver: `/api/stats?key=<STATS_KEY>` (texto) ou `&format=json`, com `&days=N`.
+
 Copie `dist/index.html` para qualquer hospedagem estática (Nginx, Apache, GitHub Pages, Netlify, S3).
 O save fica no LocalStorage, vinculado ao endereço: ao mudar de domínio, exporte e importe o JSON em Configurações.
 

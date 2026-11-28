@@ -4,6 +4,7 @@ import { createGame, isBlocked, tick } from '../engine/game-engine';
 import { advanceTutorial } from '../engine/tutorial';
 import { virtualMinutes } from '../engine/time-engine';
 import { audio } from '../services/audio';
+import { setAnalyticsEnabled, track } from '../services/analytics';
 import { submitRanking } from '../services/ranking';
 import { loadGame, parseSave, saveGame, storage, SAVE_KEY } from '../services/save';
 import type { Character, Difficulty, GameState, Lang, Notice, Speed } from '../types';
@@ -11,10 +12,10 @@ import { createStore } from './create-store';
 
 export type Screen = 'title' | 'new' | 'game';
 export type Panel = 'tickets' | 'study' | 'shop' | 'career' | 'skills' | 'finance' | 'achievements' | 'settings' | 'help' | 'credits' | 'rest' | 'ranking' | null;
-export interface Settings { lang: Lang; music: number; sfx: number; ambience: number; secondsPerDay: number; autosave: boolean }
+export interface Settings { lang: Lang; music: number; sfx: number; ambience: number; secondsPerDay: number; autosave: boolean; stats: boolean }
 
 const SETTINGS_KEY = 'abap-tycoon:settings';
-const DEFAULTS: Settings = { lang: 'pt', music: 0.35, sfx: 0.6, ambience: 0.3, secondsPerDay: TIME.realSecondsPerDay, autosave: true };
+const DEFAULTS: Settings = { lang: 'pt', music: 0.35, sfx: 0.6, ambience: 0.3, secondsPerDay: TIME.realSecondsPerDay, autosave: true, stats: true };
 function loadSettings(): Settings {
   try {
     const raw = JSON.parse(storage.read(SETTINGS_KEY) ?? '{}') as Partial<Settings>;
@@ -40,6 +41,7 @@ export const store = createStore<AppState>({
   screen: 'title', panel: null, game: null, settings: loadSettings(), challenge: null, exam: null,
   toasts: [], hasSave: !!loadGame(), savedAt: 0, saveFailed: false,
 });
+setAnalyticsEnabled(store.get().settings.stats);
 export const useStore = () => useSyncExternalStore(store.subscribe, store.get);
 
 let lastNotice = 0;
@@ -82,7 +84,7 @@ export function act<R>(fn: (draft: GameState) => R): R | undefined {
   store.set({ game: draft });
   flushNotices(draft);
   if (store.get().settings.autosave) save();
-  if (draft.level > current.level) report(draft, true);
+  if (draft.level > current.level) { report(draft, true); track({ kind: 'level', level: draft.level }); }
   return result;
 }
 
@@ -96,6 +98,7 @@ function enter(game: GameState) {
 }
 export function newGame(character: Character, difficulty: Difficulty, tutorial: boolean) {
   enter(createGame(character, difficulty, Date.now() | 0, tutorial));
+  track({ kind: 'new', difficulty, tutorial });
 }
 export function continueGame() {
   const g = loadGame();
@@ -118,6 +121,7 @@ export function updateSettings(patch: Partial<Settings>) {
   storage.write(SETTINGS_KEY, JSON.stringify(settings));
   store.set({ settings });
   audio.setVolumes(settings);
+  setAnalyticsEnabled(settings.stats);
 }
 export const setSpeed = (speed: Speed) => act((g) => { g.speed = speed; });
 
