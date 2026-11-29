@@ -90,6 +90,8 @@ export interface Effects {
   raise?: number;
   /** Cria uma proposta de freelance. */
   freelance?: boolean;
+  /** Consultor independente: 1 encerra o mês fraco, -1 começa um. */
+  market?: number;
 }
 
 export interface EventChoice {
@@ -207,6 +209,14 @@ export interface GameState {
   coopPending: number;
   /** Projetos em equipe cuja recompensa já foi recebida. */
   coopClaimed: string[];
+  /** Consultor independente: relacionamento com cada cliente (nome → pontos). */
+  clients: Record<string, number>;
+  /** Consultor independente: faturado no mês (base do imposto). */
+  monthBilled: number;
+  /** Consultor independente: até quando dura o mês fraco (minuto do jogo). */
+  slowUntil: number;
+  /** Propostas já negociadas (uid), para não negociar duas vezes. */
+  negotiated: string[];
   equipment: string[];
   /** Assinaturas mensais ativas (src/data/services). */
   subscriptions: string[];

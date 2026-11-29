@@ -6,7 +6,8 @@ import { CERT, LEGACY_CERTS } from '../data/certifications';
 import { GEAR } from '../data/equipment';
 import { BOOSTS, CONSUMABLE, SUBSCRIPTION } from '../data/services';
 import { SKILL } from '../data/skills';
-import { TEMPLATE } from '../data/tickets';
+import { CLIENT, TEMPLATE } from '../data/tickets';
+import { INDEPENDENT } from '../config/balance';
 import type { GameState } from '../types';
 
 export const SAVE_KEY = 'abap-tycoon:save';
@@ -36,6 +37,8 @@ export const MIGRATIONS: Record<number, (s: Json) => Json> = {
   6: (s) => ({ ...s, version: 7, office: null }),
   // v7: sem projetos em equipe.
   7: (s) => ({ ...s, version: 8, coopTask: null, coopPending: 0, coopClaimed: [], stats: { ...(s.stats as object), coop: 0 } }),
+  // v8: ninguém era consultor independente ainda.
+  8: (s) => ({ ...s, version: 9, clients: {}, monthBilled: 0, slowUntil: 0, negotiated: [] }),
 };
 
 export function serialize(state: GameState): string {
@@ -102,6 +105,10 @@ export function parseSave(text: string): GameState {
   if (task !== null && (typeof task?.project !== 'string' || !/^[a-f0-9]{8}$/.test(task.project) || !Number.isInteger(task.phase) || (task.phase as number) < 0 || (task.phase as number) > 3)) s.coopTask = null;
   if (!Number.isFinite(s.coopPending) || s.coopPending < 0) s.coopPending = 0;
   s.coopClaimed = strings(s.coopClaimed).slice(0, 50);
+  s.clients = Object.fromEntries(Object.entries(s.clients).filter(([name, v]) => !!CLIENT[name] && Number.isFinite(v)).map(([n, v]) => [n, Math.max(INDEPENDENT.clientRepMin, Math.min(INDEPENDENT.clientRepMax, v))]));
+  if (!Number.isFinite(s.monthBilled) || s.monthBilled < 0) s.monthBilled = 0;
+  if (!Number.isFinite(s.slowUntil)) s.slowUntil = 0;
+  s.negotiated = strings(s.negotiated).slice(0, 20);
   s.examFails = Object.fromEntries(Object.entries(s.examFails).filter(([id, t]) => !!CERT[id] && Number.isFinite(t)));
   s.achievements = strings(s.achievements, (id) => ACHIEVEMENTS.some((a) => a.id === id));
   s.recentEvents = strings(s.recentEvents);

@@ -1,4 +1,4 @@
-import { DIFFICULTY, EVENTS } from '../config/balance';
+import { DIFFICULTY, EVENTS, INDEPENDENT } from '../config/balance';
 import { blockedEvents } from '../data/equipment';
 import { SUBSCRIPTION } from '../data/services';
 import { EVENT, EVENT_LIST, FRIDAY_EVENT } from '../data/events';
@@ -72,6 +72,8 @@ export function resolveEvent(s: GameState, index: number) {
     if (e.deadline) s.ticket.deadline += e.deadline * DAY;
   }
   if (e.freelance) addFreelance(s);
+  if (e.market === 1) s.slowUntil = 0;
+  if (e.market === -1) s.slowUntil = Math.max(s.slowUntil, s.time + INDEPENDENT.slowDays * 1440);
   if (success && def.tags?.includes('incident') && calendar(s.time).weekday === 4) unlock(s, 'friday');
   if (success && def.tags?.includes('ecc')) unlock(s, 'ecc');
   s.eventResult = { title: def.title, text: success || !choice.failText ? choice.okText : choice.failText, effects: e, success };

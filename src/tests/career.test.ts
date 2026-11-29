@@ -27,7 +27,7 @@ const ready = () => {
 };
 
 test('carreira: Especialista e Arquiteto são jogáveis, com requisitos crescentes e válidos', () => {
-  assert.equal(MAX_PLAYABLE, 8);
+  assert.equal(MAX_PLAYABLE, 9);
   assert.equal(CAREER[SENIOR_MILESTONE]!.title[1], 'Senior ABAP II');
   for (let i = 1; i <= MAX_PLAYABLE; i++) {
     const r = CAREER[i]!.req!, prev = CAREER[i - 1]!.req;
@@ -50,7 +50,7 @@ test('carreira: Especialista pede épicos e domínio do ABAP moderno', () => {
   assert.equal(s.level, 7);
 });
 
-test('carreira: Arquiteto pede certificação de topo; depois dele não há promoção', () => {
+test('carreira: Arquiteto pede certificação de topo; depois vem a vida de independente', () => {
   const s = ready(); promote(s);
   const r = CAREER[8]!.req!;
   s.xp = r.xp; s.reputation = r.reputation; s.base.abap = r.abap + 5; s.time = r.days * 1440;
@@ -61,7 +61,8 @@ test('carreira: Arquiteto pede certificação de topo; depois dele não há prom
   s.certifications.push('cloud2');
   assert.ok(promote(s));
   assert.equal(s.level, 8);
-  assert.equal(promotionRequirements(s).length, 0);
+  // O próximo passo é sair da empresa: pede negociação e consultoria.
+  assert.ok(promotionRequirements(s).some((r) => r.label[1].startsWith('Mastery') && r.label[1].includes('Consulting')));
   assert.equal(canPromote(s), false);
 });
 
@@ -92,7 +93,8 @@ test('carreira: ranking aceita os novos cargos com os dias mínimos', () => {
   const entry = { id: 'a'.repeat(32), name: 'Ana', company: 'X', difficulty: 'normal' };
   assert.equal(typeof validateEntry({ ...entry, level: 8, day: 66 }), 'object');
   assert.equal(typeof validateEntry({ ...entry, level: 8, day: 65 }), 'string');
-  assert.equal(typeof validateEntry({ ...entry, level: 9, day: 90 }), 'string');
+  assert.equal(typeof validateEntry({ ...entry, level: 10, day: 120 }), 'string');
+  assert.equal(typeof validateEntry({ ...entry, level: 9, day: 80 }), 'object');
   assert.equal(MIN_DAYS[7], CAREER[7]!.req!.days);
 });
 
@@ -101,11 +103,12 @@ test('carreira: todo cargo jogável tem salário e o save aceita o cargo', () =>
     const s = ready(); s.level = level;
     const before = s.money;
     payday(s);
-    assert.ok(Number.isFinite(s.money) && salary(s) > 0, `cargo ${level}: salário ${salary(s)}`);
+    // O consultor independente (cargo 9) não tem salário: vive dos contratos.
+    assert.ok(Number.isFinite(s.money) && (level === 9 ? salary(s) === 0 : salary(s) > 0), `cargo ${level}: salário ${salary(s)}`);
     assert.ok(s.money !== before);
     assert.equal(parseSave(serialize(s)).level, level, `cargo ${level} não carrega`);
   }
-  for (let level = 1; level <= MAX_PLAYABLE; level++) assert.ok(salary({ ...ready(), level }) > salary({ ...ready(), level: level - 1 }), `cargo ${level}`);
+  for (let level = 1; level <= 8; level++) assert.ok(salary({ ...ready(), level }) > salary({ ...ready(), level: level - 1 }), `cargo ${level}`);
 });
 
 test('carreira: save v5 ganha o contador de épicos a partir do histórico', () => {

@@ -75,7 +75,8 @@ export const DETECTION = { quick: 0.45, thorough: 0.78, qas: 0.55, uat: 0.3, prd
 export const LATE = { repPerDay: 1, cancelAfterDays: 3 };
 
 export const ECONOMY = {
-  salary: [1500, 2600, 3400, 4600, 5800, 7600, 9500, 12000, 14800],
+  // Consultor independente (cargo 9) não tem salário: vive dos contratos (ver INDEPENDENT).
+  salary: [1500, 2600, 3400, 4600, 5800, 7600, 9500, 12000, 14800, 0],
   livingCost: 900,
   livingCostPerLevel: 220,
   debtLimit: -1500,
@@ -94,5 +95,16 @@ export const CHALLENGES = { perDay: 3, xp: 30, focusHours: 6, focusBoost: 1.15, 
  * Projetos em equipe (multiplayer B2). Pagamento por hora posta no projeto, um pouco acima de um épico
  * pela empresa, com bônus por colega que também trabalhou. `minSend`: horas mínimas por envio ao servidor.
  */
+/**
+ * Consultor independente (PJ). O cliente paga `rate` do valor de tabela do chamado (o resto fica com quem
+ * intermedia), mais `perClientRep` por ponto de relacionamento com o cliente. Todo mês: `tax` sobre o
+ * faturado e `fixedCosts` (contador, pró-labore, ferramentas). Leads por dia: `leads`, ou `slowLeads` num
+ * mês fraco, que vem com chance `slowChance` a cada virada de mês e dura `slowDays`.
+ */
+export const INDEPENDENT = {
+  level: 9, rate: 0.85, perClientRep: 0.015, clientRepMin: -5, clientRepMax: 10, tax: 0.11, fixedCosts: 1200,
+  leads: 4, slowLeads: 2, slowChance: 0.25, slowDays: 30,
+  negotiate: { base: 0.3, perNegotiation: 1 / 180, perClientRep: 0.03, gainMin: 0.1, gainMax: 0.25, walkAway: 0.35 },
+};
 export const COOP = { moneyPerHour: 95, xpPerHour: 16, rep: 4, teamBonus: 0.1, minSend: 0.25 };
 export const EXAM = { questions: 10, passShare: 0.7, retryDays: 7, retryPriceShare: 0.5, freelanceBonusPerCert: 0.04 };

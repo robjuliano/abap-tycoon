@@ -1,11 +1,11 @@
-import { APPROACH, COMPANY_BONUS_SHARE, DETECTION, DIFFICULTY, EXAM, LATE, OFFERS, PHASES, TICKETS } from '../config/balance';
+import { APPROACH, COMPANY_BONUS_SHARE, DETECTION, DIFFICULTY, EXAM, INDEPENDENT, LATE, OFFERS, PHASES, TICKETS } from '../config/balance';
 import {
   BUSINESS_MODULES, CLIENTS, NAMES_BR, NAMES_INTL, QUOTES, ROLES, SUBJECTS_BY_MODULE, TEMPLATE, TICKET_TEMPLATES, TUTORIAL_TICKET, TWISTS,
 } from '../data/tickets';
 import { SUBSCRIPTION } from '../data/services';
 import type { Approach, GameState, TestLevel, Ticket, TicketTemplate } from '../types';
 import { clamp, pick, random } from '../utils/rng';
-import { transact } from './economy-engine';
+import { independent, slowMonth, transact } from './economy-engine';
 import { join, notify } from './feedback';
 import { attributes, buffFactor, energyFactor, gear, stressFactor } from './progression-engine';
 import { DAY } from './time-engine';
@@ -38,7 +38,7 @@ export function createTicket(s: GameState, tpl: TicketTemplate, freelance = fals
   const diff = DIFFICULTY[s.difficulty];
   const tutorial = tpl.id === TUTORIAL_TICKET.id;
   const twist = tutorial ? TWISTS[0]! : pick(s, TWISTS);
-  const client = pick(s, CLIENTS);
+  const client = independent(s) && !tutorial ? pickClient(s) : pick(s, CLIENTS);
   const a = attributes(s);
   const jitter = tutorial ? 1 : 0.9 + random(s) * 0.2;
   // Clientes internacionais pagam melhor quanto melhor o inglês; negociação aumenta qualquer valor.
@@ -46,7 +46,9 @@ export function createTicket(s: GameState, tpl: TicketTemplate, freelance = fals
   // Com contador, o freelance rende mais (impostos em dia).
   // Cada certificação também valoriza o freelance.
   const taxes = freelance ? 1 + s.subscriptions.reduce((sum, id) => sum + (SUBSCRIPTION[id]?.freelanceBonus ?? 0), 0) + s.certifications.length * EXAM.freelanceBonusPerCert : 1;
-  const reward = Math.round(base.reward * twist.reward * jitter * diff.reward * foreign * taxes * (1 + a.negotiation / 250) / 10) * 10;
+  // Independente: o cliente paga uma parte do valor de tabela, mais um extra pelo relacionamento.
+  const own = independent(s) ? INDEPENDENT.rate * (1 + INDEPENDENT.perClientRep * (s.clients[client.name] ?? 0)) : 1;
+  const reward = Math.round(base.reward * twist.reward * jitter * diff.reward * foreign * taxes * own * (1 + a.negotiation / 250) / 10) * 10;
   const effort = Math.round(tpl.effort * twist.effort * jitter * 10) / 10;
   const days = tutorial ? 10 : Math.max(2, Math.round(base.days * twist.days * diff.deadline * (freelance ? 0.9 : 1) * (1 + a.leadership / 300)));
   return {
@@ -60,8 +62,31 @@ export function createTicket(s: GameState, tpl: TicketTemplate, freelance = fals
   };
 }
 
+/** Cliente do próximo lead: quem gosta do seu trabalho chama mais; quem saiu queimado não chama. */
+function pickClient(s: GameState) {
+  const weights = CLIENTS.map((c) => { const rep = s.clients[c.name] ?? 0; return rep <= -3 ? 0 : 1 + Math.max(0, rep) * 0.4; });
+  let r = random(s) * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < CLIENTS.length; i++) { r -= weights[i]!; if (r <= 0) return CLIENTS[i]!; }
+  return CLIENTS[CLIENTS.length - 1]!;
+}
+
+/** Leads do consultor independente: tudo é contrato direto com o cliente; mês fraco traz menos. */
+function refreshLeads(s: GameState) {
+  const eligible = TICKET_TEMPLATES.filter((t) => isEligible(s, t));
+  const target = slowMonth(s) ? INDEPENDENT.slowLeads : INDEPENDENT.leads;
+  s.negotiated = s.negotiated.filter((uid) => s.offers.some((t) => t.uid === uid));
+  let guard = 0;
+  while (s.offers.length < target && eligible.length && guard++ < 30) {
+    const weighted = eligible.flatMap((t) => Array(Math.ceil(TICKETS[t.complexity].xp / 90)).fill(t) as TicketTemplate[]);
+    const tpl = pick(s, weighted);
+    if (s.offers.some((t) => t.templateId === tpl.id) && guard < 15) continue;
+    s.offers.push(createTicket(s, tpl, true));
+  }
+}
+
 export function refreshOffers(s: GameState) {
   s.offers = s.offers.filter((t) => t.expires > s.time);
+  if (independent(s)) { refreshLeads(s); return; }
   if (s.tutorial >= 0 && s.stats.completed === 0) {
     // O Hello World volta caso seja abandonado ou cancelado.
     if (!s.ticket && !s.offers.length) s.offers = [createTicket(s, TUTORIAL_TICKET)];
@@ -86,6 +111,7 @@ export function refreshOffers(s: GameState) {
   if (s.level >= 1 && !s.offers.some((t) => t.freelance) && random(s) < 0.5 && pool.length) addFreelance(s);
 }
 export function addFreelance(s: GameState) {
+  if (independent(s)) { refreshLeads(s); if (s.offers.length < INDEPENDENT.leads + 1) s.offers.push(createTicket(s, pick(s, TICKET_TEMPLATES.filter((t) => isEligible(s, t))), true)); return; }
   const pool = TICKET_TEMPLATES.filter((t) => isEligible(s, t));
   if (pool.length && s.offers.length < OFFERS.max + 1) s.offers.push(createTicket(s, pick(s, pool), true));
 }
@@ -265,7 +291,14 @@ export function completeTicket(s: GameState, t: Ticket) {
   const money = Math.max(0, payout(t) * (0.6 + rating * 0.08) - t.latePenalty * lateDays * (t.freelance ? 1 : COMPANY_BONUS_SHARE));
   const xp = Math.round(t.xp * (0.6 + rating * 0.08));
   const rep = Math.round((t.repGain * (rating - 2.5)) / 2.5) - lateDays * LATE.repPerDay - incidents;
-  transact(s, money, join(`${t.freelance ? 'Freelance' : 'Bônus'}: ${tpl.title[0]}`, `${t.freelance ? 'Freelance' : 'Bonus'}: ${tpl.title[1]}`));
+  const own = independent(s);
+  transact(s, money, own ? join(`Contrato ${t.client}: ${tpl.title[0]}`, `Contract ${t.client}: ${tpl.title[1]}`) : join(`${t.freelance ? 'Freelance' : 'Bônus'}: ${tpl.title[0]}`, `${t.freelance ? 'Freelance' : 'Bonus'}: ${tpl.title[1]}`));
+  if (own) {
+    s.monthBilled += money;
+    // Relacionamento: entrega boa fideliza; atraso e incidente queimam.
+    const delta = (rating >= 4.5 ? 2 : rating >= 3.5 ? 1 : rating < 2.5 ? -2 : 0) - incidents - (lateDays > 0 ? 1 : 0);
+    s.clients[t.client] = clamp((s.clients[t.client] ?? 0) + delta, INDEPENDENT.clientRepMin, INDEPENDENT.clientRepMax);
+  }
   s.xp += xp;
   s.reputation = clamp(s.reputation + rep);
   // Aprender fazendo.
@@ -295,4 +328,34 @@ export function completeTicket(s: GameState, t: Ticket) {
   s.ticket = null;
   s.activity = 'idle';
   refreshOffers(s);
+}
+
+/** Chance de a negociação de uma proposta dar certo (independente). */
+export function negotiationChance(s: GameState, t: Ticket) {
+  const n = INDEPENDENT.negotiate;
+  return clamp(n.base + attributes(s).negotiation * n.perNegotiation + (s.clients[t.client] ?? 0) * n.perClientRep, 0.05, 0.92);
+}
+/**
+ * Pede mais pela proposta. Deu certo: o valor sobe de 10% a 25%. Não deu: às vezes o cliente desiste
+ * (a proposta some); senão, fica tudo como estava. Uma tentativa por proposta.
+ */
+export function negotiate(s: GameState, uid: string): 'up' | 'same' | 'lost' | null {
+  const t = s.offers.find((x) => x.uid === uid);
+  if (!t || !independent(s) || s.negotiated.includes(uid)) return null;
+  s.negotiated.push(uid);
+  const n = INDEPENDENT.negotiate;
+  if (random(s) < negotiationChance(s, t)) {
+    const gain = n.gainMin + random(s) * (n.gainMax - n.gainMin);
+    t.reward = Math.round(t.reward * (1 + gain) / 10) * 10;
+    t.latePenalty = Math.round(t.reward * 0.15);
+    notify(s, join(`${t.client} aceitou: +${Math.round(gain * 100)}% no contrato.`, `${t.client} agreed: +${Math.round(gain * 100)}% on the contract.`), 'good', 'success');
+    return 'up';
+  }
+  if (random(s) < n.walkAway) {
+    s.offers = s.offers.filter((x) => x.uid !== uid);
+    notify(s, join(`${t.client} achou caro e fechou com outro consultor.`, `${t.client} found it too expensive and hired someone else.`), 'bad', 'error');
+    return 'lost';
+  }
+  notify(s, join(`${t.client} não aceitou o reajuste, mas a proposta segue de pé.`, `${t.client} turned down the raise, but the offer still stands.`), 'info');
+  return 'same';
 }

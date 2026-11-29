@@ -14,12 +14,15 @@ import type { GameState } from '../types';
 
 export const hero = { name: 'Bot', company: 'EpikoLabs', skin: 1, hair: 0, hairStyle: 0, shirt: 0 };
 
-export function autoplay(seed: number, maxDays = 150) {
+/** `extraDays`: depois de chegar ao último cargo, segue jogando por mais esses dias (mede a economia do topo). */
+export function autoplay(seed: number, maxDays = 150, extraDays = 0) {
   const s: GameState = createGame(hero, 'normal', seed, false);
   const milestones: { level: number; day: number; minutes: number }[] = [];
   let realSeconds = 0;
   let first: number | null = null;
-  while (s.level < MAX_PLAYABLE && s.time < maxDays * 1440) {
+  let topAt = Infinity;
+  while ((s.level < MAX_PLAYABLE || s.time < topAt + extraDays * 1440) && s.time < (maxDays + extraDays) * 1440) {
+    if (s.level >= MAX_PLAYABLE && topAt === Infinity) topAt = s.time;
     if (s.pendingEvent) {
       const c = EVENT[s.pendingEvent.id]!.choices;
       let best = 0;

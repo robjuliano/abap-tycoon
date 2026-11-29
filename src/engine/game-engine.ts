@@ -14,7 +14,7 @@ import { createTicket, progressPipeline, progressWork, refreshOffers } from './t
 import { calendar, DAY } from './time-engine';
 import { advanceTutorial } from './tutorial';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** Id aleatório da carreira para o ranking (não usa a semente: não pode ser previsível). */
 export function newRunId(): string {
@@ -30,7 +30,7 @@ export function createGame(character: Character, difficulty: Difficulty = 'norma
     base: { ...START.attributes, abap: START.attributes.abap - 3 }, // a habilidade inicial soma +3
     salaryBonus: 0, activity: 'idle', resume: 'idle', overnight: false, busyUntil: 0, collapsed: false, emote: null,
     coffeeToday: 0, coffeeUntil: 0, focusUntil: 0, wateredDay: 0,
-    skills: [...START.skills], studying: null, study: {}, courses: [], certifications: [], examFails: {}, office: null, coopTask: null, coopPending: 0, coopClaimed: [], equipment: [], subscriptions: [], cooldowns: {}, boosts: {},
+    skills: [...START.skills], studying: null, study: {}, courses: [], certifications: [], examFails: {}, office: null, coopTask: null, coopPending: 0, coopClaimed: [], clients: {}, monthBilled: 0, slowUntil: 0, negotiated: [], equipment: [], subscriptions: [], cooldowns: {}, boosts: {},
     offers: [], ticket: null, history: [], pendingEvent: null, eventResult: null, lastEventAt: 0, recentEvents: [],
     challengeDay: 1, challengesToday: 0, seenChallenges: [],
     stats: { completed: 0, ratingSum: 0, zeroDefect: 0, dumps: 0, performance: 0, cleancore: 0, challenges: 0, transports: 0, incidents: 0, coffees: 0, earned: 0, spent: 0, epics: 0, coop: 0 },
