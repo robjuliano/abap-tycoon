@@ -67,7 +67,7 @@ export function GameScreen() {
       <TopBar />
       <div className="stage">
         <div className="company">{g.character.company}<small>{g.character.name}</small></div>
-        <OfficeCanvas labels={labels} onPick={pick} view={{ minuteOfDay: c.minuteOfDay, weekend: c.weekend, level: g.level, equipment: g.equipment, skills: g.skills.length, anim: animation(g), character: g.character, progress, watered: g.wateredDay === c.day, speed: g.speed, colleagues }} />
+        <OfficeCanvas labels={labels} onPick={pick} view={{ minuteOfDay: c.minuteOfDay, weekend: c.weekend, level: g.level, equipment: g.equipment, skills: g.skills.length, anim: animation(g), character: g.character, progress, watered: g.wateredDay === c.day, speed: g.speed, colleagues, conference: 'conference' in g.cooldowns }} />
         {!g.speed && <div className="paused">❚❚ {tr(['PAUSADO', 'PAUSED'])}</div>}
         <TutorialCard />
       </div>

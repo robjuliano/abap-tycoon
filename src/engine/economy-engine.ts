@@ -53,6 +53,8 @@ function independentPayday(s: GameState) {
     notify(s, join(`Fechamento: R$ ${Math.round(billed)} faturados. O mercado esfriou: este mês deve chegar menos cliente.`, `Month closed: R$ ${Math.round(billed)} billed. The market cooled down: fewer clients this month.`), 'bad', 'error');
   } else notify(s, join(`Fechamento do mês: R$ ${Math.round(billed)} faturados, impostos e custos pagos.`, `Month closed: R$ ${Math.round(billed)} billed, taxes and costs paid.`), 'info', 'buy');
 }
+/** Mais propostas por assinatura (perfil premium). */
+export const extraLeads = (s: GameState) => s.subscriptions.reduce((n, id) => n + (SUBSCRIPTION[id]?.leads ?? 0), 0);
 /** Rede de segurança: dívidas nunca travam a partida. */
 export function rescue(s: GameState) {
   if (s.money >= ECONOMY.debtLimit) return;
@@ -62,7 +64,7 @@ export function rescue(s: GameState) {
 }
 export function buyEquipment(s: GameState, id: string): boolean {
   const item = GEAR[id];
-  if (!item || s.equipment.includes(id) || s.money < item.price) return false;
+  if (!item || s.equipment.includes(id) || s.money < item.price || s.level < (item.minLevel ?? 0)) return false;
   s.equipment.push(id);
   transact(s, -item.price, item.name);
   notify(s, join(`Novidade no escritório: ${item.name[0]}!`, `New in your office: ${item.name[1]}!`), 'good', 'buy');
@@ -101,6 +103,7 @@ export function takeExam(s: GameState, id: string, correct: number, total: numbe
 /** Por que não dá para usar o consumível agora (ou null se dá). */
 export function consumableBlock(s: GameState, id: string): L | null {
   const c = CONSUMABLE[id];
+  if (c && s.level < (c.minLevel ?? 0)) return [`Requer cargo ${c.minLevel! + 1}`, `Requires level ${c.minLevel! + 1}`];
   if (!c) return ['Item desconhecido', 'Unknown item'];
   const wait = (s.cooldowns[id] ?? 0) - s.time;
   if (wait > 0) return [`Disponível em ${Math.ceil(wait / 60)}h`, `Available in ${Math.ceil(wait / 60)}h`];
@@ -108,6 +111,9 @@ export function consumableBlock(s: GameState, id: string): L | null {
   if (s.money < c.price) return ['Dinheiro insuficiente', 'Not enough money'];
   return null;
 }
+/** O ticket-engine registra aqui como criar uma proposta (evita import circular). */
+let addLead: (s: GameState) => void = () => {};
+export const registerLead = (fn: (s: GameState) => void) => { addLead = fn; };
 export function useConsumable(s: GameState, id: string): boolean {
   const c = CONSUMABLE[id];
   if (!c || consumableBlock(s, id)) return false;
@@ -116,6 +122,9 @@ export function useConsumable(s: GameState, id: string): boolean {
   if (c.stress) s.stress = clamp(s.stress + c.stress);
   if (c.busy) s.busyUntil = Math.max(s.busyUntil, s.time + c.busy);
   if (c.boost) s.boosts[c.boost.id] = s.time + c.boost.hours * 60;
+  if (c.xp) s.xp += c.xp;
+  if (c.rep) s.reputation = clamp(s.reputation + c.rep);
+  if (c.lead) addLead(s);
   s.cooldowns[id] = s.time + c.cooldown * 60;
   notify(s, join(`${c.name[0]}: ${c.benefit[0]}`, `${c.name[1]}: ${c.benefit[1]}`), 'good', 'buy');
   return true;

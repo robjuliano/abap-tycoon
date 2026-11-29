@@ -9,6 +9,8 @@ import { box, H, iso, onWall, poly, rect, W, type Ctx, type Pt } from '../object
 export interface SceneView {
   minuteOfDay: number; weekend: boolean; level: number; equipment: string[]; skills: number;
   anim: AnimName; character: Character; progress: number | null; watered: boolean; speed: number;
+  /** Já foi a uma conferência (crachá na parede). */
+  conference?: boolean;
   /** Colegas do escritório compartilhado que estão online (até 3). */
   colleagues?: Colleague[];
 }
@@ -63,17 +65,20 @@ const THEMES = [
   { wallL: '#557d76', wallR: '#689088', floorA: '#b9895c', floorB: '#aa7d53', trim: '#2f524d' },
   { wallL: '#3d4470', wallR: '#4b5385', floorA: '#d3a574', floorB: '#c4976a', trim: '#252a4a' },
 ];
+/** Apartamento com escritório: paredes claras, piso de tábuas e janela maior. */
+const APARTMENT = { wallL: '#d9cfc0', wallR: '#e8dfd2', floorA: '#b07a4f', floorB: '#9f6c45', trim: '#7a5a43' };
 export const officeStage = (level: number) => (level >= 5 ? 3 : level >= 3 ? 2 : level >= 1 ? 1 : 0);
 
 function room(c: Ctx, v: SceneView, t: number, hour: number) {
   const stage = officeStage(v.level);
-  const th = THEMES[stage]!;
+  const apt = v.equipment.includes('apartment');
+  const th = apt ? APARTMENT : THEMES[stage]!;
   poly(c, [iso(0, 0, 0), iso(0, 8, 0), iso(0, 8, 112), iso(0, 0, 112)], th.wallL);
   poly(c, [iso(0, 0, 0), iso(9, 0, 0), iso(9, 0, 112), iso(0, 0, 112)], th.wallR);
   onWall(c, 'left', 0, 8, 0, 6, th.trim); onWall(c, 'right', 0, 9, 0, 6, th.trim);
   onWall(c, 'left', 0, 8, 112, 4, th.trim); onWall(c, 'right', 0, 9, 112, 4, th.trim);
   for (let x = 0; x < 9; x++) for (let y = 0; y < 8; y++) {
-    poly(c, [iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], (stage >= 2 ? y : x + y) % 2 ? th.floorB : th.floorA);
+    poly(c, [iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], (apt ? x : stage >= 2 ? y : x + y) % 2 ? th.floorB : th.floorA);
   }
   box(c, 0, 8, -10, 9, 0.001, 10, '#4a3550'); box(c, 9, 0, -10, 0.001, 8, 10, '#4a3550');
   if (stage >= 1) {
@@ -82,7 +87,7 @@ function room(c: Ctx, v: SceneView, t: number, hour: number) {
   }
   // Janela (maior no escritório sênior).
   const [high, low] = sky(hour);
-  const w0 = stage >= 3 ? 2.6 : 3.2; const wl = stage >= 3 ? 3 : 2;
+  const w0 = apt ? 2.2 : stage >= 3 ? 2.6 : 3.2; const wl = apt ? 3.4 : stage >= 3 ? 3 : 2;
   onWall(c, 'left', w0 - 0.15, wl + 0.3, 40, 58, '#f2e6d0');
   onWall(c, 'left', w0, wl, 44, 25, low); onWall(c, 'left', w0, wl, 69, 25, high);
   const dark = darkness(hour);
@@ -190,6 +195,20 @@ function furniture(c: Ctx, v: SceneView, t: number) {
 /** Itens da segunda leva da loja fora da mesa. */
 function extras(c: Ctx, v: SceneView, t: number) {
   const has = (id: string) => v.equipment.includes(id);
+  if (has('suit')) {
+    // Cabideiro ao lado da porta, com o terno.
+    box(c, 8.72, 0.42, 0, 0.08, 0.08, 44, '#5a3b2e'); box(c, 8.6, 0.3, 0, 0.32, 0.32, 2, '#5a3b2e');
+    box(c, 8.58, 0.3, 22, 0.34, 0.28, 18, '#2b2f45'); box(c, 8.7, 0.58, 34, 0.1, 0.02, 6, '#f7f9fc'); box(c, 8.73, 0.59, 27, 0.04, 0.02, 8, '#c0392b');
+  }
+  if (has('car')) {
+    // Chave do carro pendurada perto da porta.
+    onWall(c, 'right', 7.05, 0.12, 56, 2, '#8a8f99'); onWall(c, 'right', 7.08, 0.06, 49, 7, '#c9ccd6'); onWall(c, 'right', 7.02, 0.18, 46, 4, '#e0533f');
+  }
+  if (v.conference) {
+    // Crachá de conferência na parede.
+    onWall(c, 'right', 4.1, 0.04, 66, 12, '#4cc9f0'); onWall(c, 'right', 4.42, 0.04, 66, 12, '#4cc9f0');
+    onWall(c, 'right', 4.05, 0.45, 56, 10, '#f7f9fc'); onWall(c, 'right', 4.12, 0.3, 62, 2, '#ef476f');
+  }
   if (has('fridge')) {
     box(c, 0.05, 2.55, 0, 0.6, 0.6, 20, '#e8eef2'); box(c, 0.66, 2.62, 5, 0.03, 0.08, 11, '#9aa3b5');
     box(c, 0.15, 2.65, 20, 0.2, 0.16, 4, '#ffd166'); box(c, 0.4, 2.7, 20, 0.14, 0.14, 6, '#ef476f');

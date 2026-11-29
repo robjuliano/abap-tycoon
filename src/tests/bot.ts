@@ -58,7 +58,7 @@ export function autoplay(seed: number, maxDays = 150, extraDays = 0) {
     const next = learnable.find((k) => goal.has(k.id)) ?? learnable[0];
     const needCourse = s.courses.length < (CAREER[s.level + 1]?.req?.courses ?? 0);
     if (next && needCourse && s.money > coursePrice(next.id) + 200) buyCourse(s, next.id);
-    const gearNext = EQUIPMENT.find((g) => !s.equipment.includes(g.id));
+    const gearNext = EQUIPMENT.find((g) => !s.equipment.includes(g.id) && !g.lifestyle);
     if (gearNext && !needCourse && s.money > gearNext.price + 1800) buyEquipment(s, gearNext.id);
     if (s.energy < 30 && s.coffeeToday < 2) drinkCoffee(s);
     if (s.activity !== 'sleep' && !s.collapsed) {

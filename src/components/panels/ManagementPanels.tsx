@@ -44,9 +44,24 @@ export function RestPanel() {
 export function ShopPanel() {
   const { tr, money } = useI18n();
   const g = useStore().game!;
-  const icons: Record<string, string> = { ssd: '💾', monitor: '🖥️', ram: '🧠', fiber: '📶', coffee: '☕', chair: '🪑', desk: '🗄️', ac: '❄️', laptop: '💻', workstation: '🚀', plants: '🪴', keyboard: '⌨️', headphones: '🎧', cat: '🐈', camkit: '🎥', nobreak: '🔋', fridge: '🧃', standing: '🧍' };
-  const [tab, setTab] = useState<'gear' | 'now' | 'monthly'>('gear');
-  const tabs: ['gear' | 'now' | 'monthly', L][] = [['gear', ['🖥️ Equipamentos', '🖥️ Equipment']], ['now', ['🍕 Consumíveis', '🍕 Consumables']], ['monthly', ['📅 Assinaturas', '📅 Subscriptions']]];
+  const icons: Record<string, string> = { ssd: '💾', monitor: '🖥️', ram: '🧠', fiber: '📶', coffee: '☕', chair: '🪑', desk: '🗄️', ac: '❄️', laptop: '💻', workstation: '🚀', plants: '🪴', keyboard: '⌨️', headphones: '🎧', cat: '🐈', camkit: '🎥', nobreak: '🔋', fridge: '🧃', standing: '🧍', suit: '👔', car: '🚗', apartment: '🏙️' };
+  type Tab = 'gear' | 'now' | 'monthly' | 'life';
+  const [tab, setTab] = useState<Tab>('gear');
+  const tabs: [Tab, L][] = [['gear', ['🖥️ Equipamentos', '🖥️ Equipment']], ['now', ['🍕 Consumíveis', '🍕 Consumables']], ['monthly', ['📅 Assinaturas', '📅 Subscriptions']], ['life', ['✨ Estilo de vida', '✨ Lifestyle']]];
+  // Estilo de vida: patrimônio (terno, carro, apartamento), a conferência e o perfil premium.
+  const LIFE = new Set(['conference', 'proprofile']);
+  const role = (level: number) => tr(CAREER[level]!.title);
+  const gearCard = (e: (typeof EQUIPMENT)[number]) => {
+    const owned = g.equipment.includes(e.id);
+    const locked = g.level < (e.minLevel ?? 0);
+    return (
+      <article key={e.id} className={`card ${owned ? 'owned' : ''}`}>
+        <b>{icons[e.id]} {tr(e.name)}</b><p>{tr(e.benefit)}</p>
+        <small>{locked ? `🔒 ${tr(['A partir de', 'From'])} ${role(e.minLevel!)}` : e.upkeep ? `${tr(['Custo mensal', 'Monthly cost'])} ${money(e.upkeep)}` : tr(['Sem custo mensal', 'No monthly cost'])}</small>
+        <Button kind="good" disabled={owned || locked || g.money < e.price} onClick={() => act((s) => buyEquipment(s, e.id))}>{owned ? tr(e.lifestyle ? ['Seu ✓', 'Yours ✓'] : ['Instalado ✓', 'Installed ✓']) : money(e.price)}</Button>
+      </article>
+    );
+  };
   const active = Object.entries(g.boosts).filter(([, until]) => until > g.time);
   return (
     <>
@@ -56,17 +71,9 @@ export function ShopPanel() {
       </div>
       {active.length > 0 && <p className="note">{active.map(([id, until]) => `✨ ${tr(BOOSTS[id]!.name)} (${Math.ceil((until - g.time) / 60)}h)`).join(' · ')}</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {tab === 'gear' && EQUIPMENT.map((e) => {
-          const owned = g.equipment.includes(e.id);
-          return (
-            <article key={e.id} className={`card ${owned ? 'owned' : ''}`}>
-              <b>{icons[e.id]} {tr(e.name)}</b><p>{tr(e.benefit)}</p>
-              <small>{e.upkeep ? `${tr(['Custo mensal', 'Monthly cost'])} ${money(e.upkeep)}` : tr(['Sem custo mensal', 'No monthly cost'])}</small>
-              <Button kind="good" disabled={owned || g.money < e.price} onClick={() => act((s) => buyEquipment(s, e.id))}>{owned ? tr(['Instalado ✓', 'Installed ✓']) : money(e.price)}</Button>
-            </article>
-          );
-        })}
-        {tab === 'now' && CONSUMABLES.map((c) => {
+        {tab === 'gear' && EQUIPMENT.filter((e) => !e.lifestyle).map(gearCard)}
+        {tab === 'life' && EQUIPMENT.filter((e) => e.lifestyle).map(gearCard)}
+        {(tab === 'now' || tab === 'life') && CONSUMABLES.filter((c) => LIFE.has(c.id) === (tab === 'life')).map((c) => {
           const block = consumableBlock(g, c.id);
           return (
             <article key={c.id} className="card">
@@ -76,7 +83,7 @@ export function ShopPanel() {
             </article>
           );
         })}
-        {tab === 'monthly' && SUBSCRIPTIONS.map((sub) => {
+        {(tab === 'monthly' || tab === 'life') && SUBSCRIPTIONS.filter((x) => LIFE.has(x.id) === (tab === 'life')).map((sub) => {
           const on = g.subscriptions.includes(sub.id);
           return (
             <article key={sub.id} className={`card ${on ? 'owned' : ''}`}>

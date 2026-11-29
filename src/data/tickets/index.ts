@@ -327,7 +327,7 @@ export const QUOTES: L[] = [
   ['Tem reunião de alinhamento amanhã às 8h.', 'There is an alignment meeting tomorrow at 8.'], ['A especificação está no anexo 3 do e-mail 47.', 'The spec is in attachment 3 of e-mail 47.'],
 ];
 
-export interface Twist { name: L; effort: number; reward: number; days: number; bugs: number; quotes?: L[] }
+export interface Twist { name: L; effort: number; reward: number; days: number; bugs: number; quotes?: L[]; /** Só aparece com este equipamento. */ needs?: string }
 export const TWISTS: Twist[] = [
   { name: ['Padrão', 'Standard'], effort: 1, reward: 1, days: 1, bugs: 1 },
   { name: ['Urgente', 'Urgent'], effort: 1, reward: 1.35, days: 0.65, bugs: 1.1, quotes: [['É pra ontem.', 'I needed it yesterday.'], ['O diretor está cobrando.', 'The director keeps asking.']] },
@@ -341,6 +341,8 @@ export const TWISTS: Twist[] = [
   { name: ['Dados de teste ruins', 'Bad test data'], effort: 1.05, reward: 1.05, days: 1, bugs: 1.3, quotes: [['Em QAS não tem nenhum caso real.', 'QAS has no real cases at all.']] },
   { name: ['Diretoria de olho', 'Board is watching'], effort: 1, reward: 1.2, days: 0.9, bugs: 1, quotes: [['Isso vai para a apresentação do conselho.', 'This goes into the board presentation.']] },
   { name: ['Go-live na sexta', 'Friday go-live'], effort: 1, reward: 1.35, days: 0.65, bugs: 1.2, quotes: [['Go-live sexta às 18h. O que pode dar errado?', 'Go-live Friday at 6 pm. What could go wrong?']] },
+  // Sempre no fim da lista: os índices das variações antigas não mudam.
+  { name: ['Presencial no cliente', 'On-site at the client'], effort: 1.05, reward: 1.35, days: 0.9, bugs: 0.9, needs: 'car', quotes: [['Preciso de você aqui na fábrica na segunda.', 'I need you here at the plant on Monday.'], ['Tem estacionamento para visitante.', 'There is visitor parking.']] },
 ];
 
 /** Partes da variação gravadas no chamado: tipo|assunto|módulo|quem pediu|fala. Saves antigos têm só as duas primeiras. */
