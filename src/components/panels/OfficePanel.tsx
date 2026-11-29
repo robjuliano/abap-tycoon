@@ -3,12 +3,14 @@ import { ACHIEVEMENTS } from '../../data/achievements';
 import { CAREER } from '../../data/career';
 import { CERT } from '../../data/certifications';
 import { COOP_PROJECT } from '../../data/coop';
+import { OFFICE_BADGE, OFFICE_BADGES } from '../../data/office-badges';
 import { TEMPLATE } from '../../data/tickets';
 import { stopCoopTask } from '../../engine/coop-engine';
 import { CoopProjects } from './CoopProjects';
 import { SHIRTS } from '../../game/characters/sprite';
 import { useI18n } from '../../i18n';
-import { createOffice, EMOTES, joinOffice, leaveOffice, officeAvailable, sendEmote, useOffice, type FeedItem, type Member } from '../../services/office';
+import { createOffice, EMOTES, joinOffice, leaveOffice, officeAvailable, officeTitle, renameOffice, sendEmote, useOffice, type FeedItem, type Member } from '../../services/office';
+import { openRanking } from './RankingPanel';
 import { act, store, useStore } from '../../store/game-store';
 import type { L } from '../../types';
 import { Button } from '../ui';
@@ -31,6 +33,8 @@ function feedText(f: FeedItem): L {
     if (f.kind === 'projectdone') return [`Projeto “${t[0]}” concluído pela equipe! 🏆`, `The team finished “${t[1]}”! 🏆`];
     return [`O projeto “${t[0]}” estourou o prazo.`, `The “${t[1]}” project missed its deadline.`];
   }
+  if (f.kind === 'badge') { const b = OFFICE_BADGE[String(f.ref)]; const t = b?.name ?? ['?', '?']; return [`A equipe conquistou ${b?.icon ?? '🏅'} ${t[0]}!`, `The team earned ${b?.icon ?? '🏅'} ${t[1]}!`]; }
+  if (f.kind === 'renamed') return [`${n} batizou o escritório de “${f.ref}”.`, `${n} named the office “${f.ref}”.`];
   if (f.kind === 'achievement') { const a = ACHIEVEMENTS.find((x) => x.id === f.ref)?.name ?? ['?', '?']; return [`${n} desbloqueou a conquista ${a[0]}. 🏅`, `${n} unlocked the ${a[1]} achievement. 🏅`]; }
   const t = TEMPLATE[String(f.ref)]?.title ?? ['um chamado', 'a ticket'];
   return [`${n} entregou “${t[0]}” em produção. 🚀`, `${n} shipped “${t[1]}” to production. 🚀`];
@@ -41,6 +45,7 @@ function errorText(e: string): L {
   if (e.includes('cheio')) return ['Esse escritório já tem 4 pessoas.', 'That office already has 4 people.'];
   if (e.includes('não encontrado') || e.includes('código')) return ['Código não encontrado. Confira as letras.', 'Code not found. Check the letters.'];
   if (e.includes('calma')) return ['Calma: espere uns segundos e tente de novo.', 'Easy: wait a few seconds and try again.'];
+  if (e.includes('nome')) return ['Escolha um nome com letras ou números.', 'Pick a name with letters or numbers.'];
   if (e.includes('limite')) return ['O servidor está cheio de escritórios agora. Tente mais tarde.', 'The server is full of offices right now. Try later.'];
   return ['Não deu certo agora. Tente de novo.', 'That did not work. Try again.'];
 }
@@ -73,6 +78,7 @@ export function OfficePanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [naming, setNaming] = useState<string | null>(null);
 
   if (!officeAvailable()) {
     return <p className="note">{tr(['O escritório compartilhado só funciona jogando online, em abap.epikolabs.com.br.', 'The shared office only works when playing online, at abap.epikolabs.com.br.'])}</p>;
@@ -110,8 +116,29 @@ export function OfficePanel() {
 
   const copy = () => { void navigator.clipboard?.writeText(g.office!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); };
   const emoteOf = (who: string) => office.emotes.find((e) => e.who === who)?.emote;
+  const title = officeTitle(office.name, office.members.map((m) => m.name));
+  const saveName = async () => {
+    if (naming === null) return;
+    setBusy(true); setError(null);
+    const err = naming.trim() ? await renameOffice(g, naming) : 'nome';
+    setBusy(false);
+    if (err) setError(err); else setNaming(null);
+  };
+  const st = office.stats;
+  const earned = OFFICE_BADGES.filter((b) => office.badges[b.id]).length;
   return (
     <div className="grid gap-3">
+      <div className="office-title">
+        {naming === null
+          ? <><h3>🏢 {tr(title)}</h3><Button kind="ghost" disabled={!office.connected} onClick={() => setNaming(office.name)}>✏️ {tr(office.name ? ['Renomear', 'Rename'] : ['Dar um nome', 'Name it'])}</Button></>
+          : <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void saveName(); }}>
+              <input className="code-input" value={naming} maxLength={24} autoFocus aria-label={tr(['Nome do escritório', 'Office name'])}
+                placeholder={tr(['Ex.: Squad do Z', 'E.g. Z Squad'])} onChange={(e) => setNaming(e.target.value)} />
+              <Button kind="good" disabled={busy} onClick={() => void saveName()}>{tr(['Salvar', 'Save'])}</Button>
+              <Button kind="ghost" onClick={() => { setNaming(null); setError(null); }}>{tr(['Cancelar', 'Cancel'])}</Button>
+            </form>}
+      </div>
+      {error && <p className="note bad">{tr(errorText(error))}</p>}
       <div className="office-code">
         <span>{tr(['Código do escritório', 'Office code'])}</span>
         <b>{g.office}</b>
@@ -132,6 +159,23 @@ export function OfficePanel() {
             : <small>{tr(['Nada por aqui ainda.', 'Nothing here yet.'])}</small>}
         </article>
       </div>
+      <article className="card"><b>🏆 {tr(['Placar da equipe', 'Team scoreboard'])}</b>
+        <div className="team-stats">
+          <span><b>{st.weekPoints}</b><small>{tr(['pontos na semana', 'points this week'])}</small></span>
+          <span><b>{st.points}</b><small>{tr(['pontos no total', 'total points'])}</small></span>
+          <span><b>{st.projects}</b><small>{tr(['projetos concluídos', 'projects finished'])}</small></span>
+          <span><b>{st.hours}</b><small>{tr(['horas em equipe', 'team hours'])}</small></span>
+        </div>
+        <small>{tr(['Cada hora num projeto em equipe vale 1 ponto; projeto concluído dá bônus (médio 60, grande 100, gigante 180). A semana vira na segunda-feira.', 'Each hour on a team project is worth 1 point; a finished project adds a bonus (medium 60, large 100, huge 180). The week resets on Monday.'])}</small>
+        <div className="flex justify-end"><Button kind="ghost" onClick={() => openRanking('offices')}>📊 {tr(['Ranking de escritórios', 'Office ranking'])}</Button></div>
+      </article>
+      <article className="card"><b>🎖️ {tr(['Conquistas da equipe', 'Team achievements'])} · {earned}/{OFFICE_BADGES.length}</b>
+        <ul className="badges">{OFFICE_BADGES.map((b) => (
+          <li key={b.id} className={office.badges[b.id] ? 'earned' : ''} title={tr(b.desc)}>
+            <span>{office.badges[b.id] ? b.icon : '🔒'}</span><b>{tr(b.name)}</b><small>{tr(b.desc)}</small>
+          </li>
+        ))}</ul>
+      </article>
       <h3>🤝 {tr(['Projetos em equipe', 'Team projects'])}</h3>
       <CoopProjects />
       <div className="flex justify-end">

@@ -11,11 +11,11 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 export const MAX_MEMBERS = 4;
 export const FEED_KEEP = 30;
 export const MAX_OFFICES = 5000;
-export const MAX_LEVEL = 8;
+export const MAX_LEVEL = 9;
 export const ACTIVITIES = ['idle', 'work', 'study', 'rest', 'sleep', 'leisure'];
 export const EMOTES = ['wave', 'coffee', 'party', 'help', 'fire', 'thumbs'];
 /** O texto do mural é montado pelo jogo a partir de `kind` + `ref`; ninguém digita texto livre. */
-export const FEED_KINDS = ['delivered', 'promoted', 'certified', 'achievement', 'joined', 'left', 'project', 'projectdone', 'projectfailed'];
+export const FEED_KINDS = ['delivered', 'promoted', 'certified', 'achievement', 'joined', 'left', 'project', 'projectdone', 'projectfailed', 'badge', 'renamed'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O e 1/I, para ditar o código sem erro
 export const HEARTBEAT_MS = 25_000;
 
@@ -29,6 +29,29 @@ export const KEEP_CLOSED_DAYS = 7;
 /** Teto de plausibilidade: horas de jogo por segundo real (8x e produtividade alta) e folga por envio. */
 export const MAX_HOURS_PER_SECOND = 8;
 export const BURST_HOURS = 6;
+
+// Ranking de escritórios (B3): só conta o que o servidor confere, as horas de projeto em equipe (com teto
+// de plausibilidade) e o bônus por projeto concluído. Entregas do mural aparecem, mas não valem pontos.
+export const PROJECT_BONUS = { m: 60, l: 100, xl: 180 };
+export const RANKING_TOP = 20;
+const DAY_MS = 86_400_000;
+/** Semana do ranking: começa na segunda-feira, 0 h no horário de Brasília (UTC−3). */
+export const weekOf = (now) => Math.floor(((now - 3 * 3_600_000) / DAY_MS + 3) / 7);
+/** Conquistas da equipe, na ordem em que aparecem (nomes e textos em src/data/office-badges.ts). */
+export const BADGES = ['firstproject', 'fullhouse', 'standup', 'allhands', 'xl', 'hours500', 'fiveprojects', 'hours2000'];
+const BADGE_RULES = {
+  firstproject: (o) => o.stats.projects >= 1,
+  fullhouse: (o) => Object.keys(o.members).length >= MAX_MEMBERS,
+  standup: (o, live) => live >= 3,
+  allhands: (o) => o.stats.allhands >= 1,
+  xl: (o) => o.stats.xl >= 1,
+  hours500: (o) => o.stats.hours >= 500,
+  fiveprojects: (o) => o.stats.projects >= 5,
+  hours2000: (o) => o.stats.hours >= 2000,
+};
+const projectHours = (p) => p.phases.reduce((a, ph) => a + Object.values(ph.done).reduce((x, y) => x + y, 0), 0);
+const contributorsOf = (p) => new Set(p.phases.flatMap((ph) => Object.keys(ph.done).filter((w) => ph.done[w] > 0))).size;
+const round2 = (n) => Math.round(n * 100) / 100;
 
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
@@ -84,6 +107,109 @@ export class Offices {
     return run;
   }
 
+  /**
+   * Placar da equipe. Escritórios de antes do ranking não têm placar: ele nasce dos projetos que ainda
+   * estão guardados (os da última semana), sem perder nada do que já existia no arquivo.
+   */
+  statsOf(office) {
+    if (!office.stats) {
+      const st = { points: 0, hours: 0, projects: 0, xl: 0, allhands: 0, deliveries: 0, week: 0, weekPoints: 0 };
+      for (const p of office.projects ?? []) {
+        const h = projectHours(p);
+        st.hours += h; st.points += h;
+        if (p.status === 'done') { st.projects++; st.points += PROJECT_BONUS[p.size] ?? 0; if (p.size === 'xl') st.xl++; if (contributorsOf(p) >= MAX_MEMBERS) st.allhands++; }
+      }
+      st.hours = round2(st.hours); st.points = Math.round(st.points);
+      office.stats = st;
+    }
+    office.badges ??= {};
+    return office.stats;
+  }
+
+  addPoints(office, points, now) {
+    const st = this.statsOf(office);
+    const week = weekOf(now);
+    if (st.week !== week) { st.week = week; st.weekPoints = 0; }
+    st.points = round2(st.points + points);
+    st.weekPoints = round2(st.weekPoints + points);
+  }
+
+  /** Visão pública do placar (os pontos da semana zeram quando a semana vira). */
+  team(code, now = Date.now()) {
+    const office = this.data.offices[code];
+    const st = this.statsOf(office);
+    return {
+      name: office.name ?? '', badges: office.badges,
+      stats: { points: Math.floor(st.points), weekPoints: st.week === weekOf(now) ? Math.floor(st.weekPoints) : 0, hours: Math.floor(st.hours), projects: st.projects, deliveries: st.deliveries },
+    };
+  }
+
+  /** Confere as conquistas da equipe; cada uma entra no mural uma vez só. Devolve se alguma saiu. */
+  award(code, now = Date.now()) {
+    const office = this.data.offices[code];
+    this.statsOf(office);
+    const live = this.live.get(code)?.size ?? 0;
+    let got = false;
+    for (const id of BADGES) {
+      if (office.badges[id] || !BADGE_RULES[id](office, live)) continue;
+      office.badges[id] = now; got = true;
+      this.pushFeed(code, { who: '', name: '', kind: 'badge', ref: id }, now);
+    }
+    return got;
+  }
+
+  /** Placar mudou: avisa quem está com o fluxo aberto. */
+  teamChanged(code, now = Date.now()) {
+    this.award(code, now);
+    this.broadcast(code, 'team', this.team(code, now));
+  }
+
+  async rename(runId, code, name, now = Date.now()) {
+    await this.load();
+    const who = whoOf(runId);
+    const office = this.data.offices[code];
+    if (!office?.members[who]) return 'você não está neste escritório';
+    const clean2 = clean(name, 24);
+    if (!clean2) return 'nome inválido';
+    if (clean2 === office.name) return this.team(code, now);
+    office.name = clean2;
+    this.pushFeed(code, { who, name: office.members[who].name, kind: 'renamed', ref: clean2 }, now);
+    this.broadcast(code, 'team', this.team(code, now));
+    await this.persist();
+    return this.team(code, now);
+  }
+
+  /**
+   * Ranking público dos escritórios: geral e da semana. Não mostra o código (ele é a chave de entrada),
+   * só o nome, o primeiro nome de cada membro e o placar. `who` marca o escritório de quem pergunta.
+   */
+  async ranking(who = null, now = Date.now()) {
+    await this.load();
+    const week = weekOf(now);
+    const rows = [];
+    let mine = null;
+    for (const office of Object.values(this.data.offices)) {
+      const st = this.statsOf(office);
+      const weekPoints = st.week === week ? Math.floor(st.weekPoints) : 0;
+      const isMine = !!who && !!office.members[who];
+      if (st.points < 1 && !isMine) continue;
+      const row = {
+        name: office.name ?? '', members: Object.values(office.members).map((m) => m.name),
+        points: Math.floor(st.points), weekPoints, projects: st.projects, hours: Math.floor(st.hours), badges: Object.keys(office.badges).length,
+      };
+      if (isMine) mine = row;
+      rows.push(row);
+    }
+    const byAll = [...rows].filter((r) => r.points > 0).sort((a, b) => b.points - a.points || b.projects - a.projects);
+    const byWeek = [...rows].filter((r) => r.weekPoints > 0).sort((a, b) => b.weekPoints - a.weekPoints || b.points - a.points);
+    const mark = (list) => list.slice(0, RANKING_TOP).map((r) => ({ ...r, mine: r === mine }));
+    const pos = (list) => (mine && list.includes(mine) ? list.indexOf(mine) + 1 : null);
+    return {
+      total: byAll.length, week: mark(byWeek), all: mark(byAll),
+      mine: mine ? { ...mine, mine: true, position: pos(byAll), weekPosition: pos(byWeek) } : null,
+    };
+  }
+
   /** Escritório onde `who` está, se estiver em algum. */
   findCode(who) {
     return Object.keys(this.data.offices).find((code) => this.data.offices[code].members[who]) ?? null;
@@ -106,7 +232,7 @@ export class Offices {
       who: id, name: m.name, company: m.company, look: m.look, level: m.level,
       online: !!live?.has(id), status: live?.get(id)?.status ?? null,
     }));
-    return { code, you: who, key: this.key(code, who), members, feed: office.feed, projects: this.projects(code) };
+    return { code, you: who, key: this.key(code, who), members, feed: office.feed, projects: this.projects(code), ...this.team(code) };
   }
 
   /** Projetos abertos e os encerrados há menos de uma semana (para cada um receber a sua parte). */
@@ -180,11 +306,19 @@ export class Offices {
     project.last[who] = now;
     if (accepted > 0) {
       ph.done[who] = Math.round(((ph.done[who] ?? 0) + accepted) * 100) / 100;
+      const st = this.statsOf(office);
+      st.hours = round2(st.hours + accepted);
+      this.addPoints(office, accepted, now);
       if (project.phases.every((p) => sum(p) >= p.need - 1e-6)) {
         project.status = 'done'; project.closedAt = now;
+        st.projects++;
+        if (project.size === 'xl') st.xl++;
+        if (contributorsOf(project) >= MAX_MEMBERS) st.allhands++;
+        this.addPoints(office, PROJECT_BONUS[project.size] ?? 0, now);
         this.pushFeed(code, { who, name: office.members[who].name, kind: 'projectdone', ref: project.template }, now);
       }
       this.broadcast(code, 'project', project);
+      this.teamChanged(code, now);
       await this.persist();
     }
     return { accepted: Math.round(accepted * 100) / 100, project };
@@ -205,7 +339,8 @@ export class Offices {
     let code;
     do code = Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
     while (this.data.offices[code]);
-    this.data.offices[code] = { created: now, members: { [who]: { ...member, joined: now } }, feed: [] };
+    this.data.offices[code] = { created: now, name: '', members: { [who]: { ...member, joined: now } }, feed: [] };
+    this.statsOf(this.data.offices[code]);
     this.pushFeed(code, { who, kind: 'joined', name: member.name }, now);
     await this.persist();
     return this.view(code, who);
@@ -222,6 +357,7 @@ export class Offices {
       office.members[who] = { ...member, joined: now };
       this.pushFeed(code, { who, kind: 'joined', name: member.name }, now);
       this.broadcast(code, 'members', this.view(code, who).members);
+      if (this.award(code, now)) this.broadcast(code, 'team', this.team(code, now));
       await this.persist();
     }
     return this.view(code, who);
@@ -269,6 +405,7 @@ export class Offices {
     await this.load();
     const who = whoOf(runId);
     if (!this.data.offices[code]?.members[who]) return 'você não está neste escritório';
+    if (item.kind === 'delivered') this.statsOf(this.data.offices[code]).deliveries++;
     this.pushFeed(code, { who, name: this.data.offices[code].members[who].name, ...item }, now);
     await this.persist();
     return { ok: true };
@@ -306,6 +443,7 @@ export class Offices {
     if (previous && previous.res !== res) previous.res.end();
     live.set(who, { res, status: previous?.status ?? null });
     this.broadcast(code, 'presence', { who, online: true, status: live.get(who).status, level: this.data.offices[code].members[who]?.level });
+    if (this.data.offices[code] && this.award(code)) { this.broadcast(code, 'team', this.team(code)); void this.persist(); }
   }
 
   disconnect(code, who, res) {
@@ -353,7 +491,8 @@ function readJson(req) {
 
 /** Atende /api/office (POST com `action`) e /api/office/stream (SSE). Devolve false para outras URLs. */
 export function officeHandler(offices) {
-  const limits = { create: limiter(5), join: limiter(2), hello: limiter(2), leave: limiter(2), status: limiter(4), feed: limiter(1), emote: limiter(2), propose: limiter(5), work: limiter(3) };
+  const limits = { create: limiter(5), join: limiter(2), hello: limiter(2), leave: limiter(2), status: limiter(4), feed: limiter(1), emote: limiter(2), propose: limiter(5), work: limiter(3), rename: limiter(5) };
+  const rankingLimit = limiter(1);
   const timer = setInterval(() => offices.ping(), HEARTBEAT_MS);
   timer.unref?.();
   return async (req, res) => {
@@ -368,6 +507,16 @@ export function officeHandler(offices) {
       res.write('retry: 5000\n\n');
       offices.connect(code, who, res);
       req.on('close', () => offices.disconnect(code, who, res));
+      return true;
+    }
+    if (url.pathname === '/api/office/ranking') {
+      if (req.method !== 'GET') { json(res, 405, { error: 'método não permitido' }); return true; }
+      const ip = String(req.headers['x-real-ip'] ?? req.socket.remoteAddress ?? '');
+      if (!rankingLimit(ip)) { json(res, 429, { error: 'calma, espere uns segundos' }); return true; }
+      await offices.load();
+      const code = url.searchParams.get('code');
+      const who = validCode(code) ? offices.whoByKey(code, url.searchParams.get('key')) : null;
+      json(res, 200, await offices.ranking(who));
       return true;
     }
     if (url.pathname !== '/api/office') return false;
@@ -390,6 +539,7 @@ export function officeHandler(offices) {
       else if (action === 'emote') result = await offices.emote(id, code, body.emote);
       else if (action === 'propose') result = await offices.propose(id, code, body.template, body.size);
       else if (action === 'work') result = await offices.work(id, code, body.project, body.phase, body.hours);
+      else if (action === 'rename') result = await offices.rename(id, code, body.name);
       else {
         const item = validateFeed(body);
         result = typeof item === 'string' ? item : await offices.feed(id, code, item);

@@ -60,7 +60,7 @@ test('projetos: fase não passa a anterior, horas têm teto plausível, e o proj
   await o.work(run(1), code, p.id, 2, t!, 1_800_000);
   const done = (await o.work(run(2), code, p.id, 3, tr!, 2_400_000)) as { accepted: number; project: Project };
   assert.equal(done.project.status, 'done');
-  assert.equal(o.data!.offices[code]!.feed[0]!.kind, 'projectdone');
+  assert.deepEqual(o.data!.offices[code]!.feed.slice(0, 2).map((f) => f.kind), ['badge', 'projectdone'], 'concluído, e a 1ª conquista da equipe logo depois');
   // Depois de concluído, não aceita mais horas.
   assert.equal(((await o.work(run(1), code, p.id, 3, 5, 3_000_000)) as { accepted: number }).accepted, 0);
 });
