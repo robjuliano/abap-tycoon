@@ -5,7 +5,7 @@ import {
 import { SUBSCRIPTION } from '../data/services';
 import type { Approach, GameState, TestLevel, Ticket, TicketTemplate } from '../types';
 import { clamp, pick, random } from '../utils/rng';
-import { independent, slowMonth, transact } from './economy-engine';
+import { extraLeads, independent, registerLead, slowMonth, transact } from './economy-engine';
 import { join, notify } from './feedback';
 import { attributes, buffFactor, energyFactor, gear, stressFactor } from './progression-engine';
 import { DAY } from './time-engine';
@@ -37,7 +37,8 @@ export function createTicket(s: GameState, tpl: TicketTemplate, freelance = fals
   const base = TICKETS[tpl.complexity];
   const diff = DIFFICULTY[s.difficulty];
   const tutorial = tpl.id === TUTORIAL_TICKET.id;
-  const twist = tutorial ? TWISTS[0]! : pick(s, TWISTS);
+  // Projetos presenciais só para quem tem carro (a lista sem eles é a mesma de antes: sorteio igual).
+  const twist = tutorial ? TWISTS[0]! : pick(s, TWISTS.filter((x) => !x.needs || s.equipment.includes(x.needs)));
   const client = independent(s) && !tutorial ? pickClient(s) : pick(s, CLIENTS);
   const a = attributes(s);
   const jitter = tutorial ? 1 : 0.9 + random(s) * 0.2;
@@ -73,7 +74,7 @@ function pickClient(s: GameState) {
 /** Leads do consultor independente: tudo é contrato direto com o cliente; mês fraco traz menos. */
 function refreshLeads(s: GameState) {
   const eligible = TICKET_TEMPLATES.filter((t) => isEligible(s, t));
-  const target = slowMonth(s) ? INDEPENDENT.slowLeads : INDEPENDENT.leads;
+  const target = (slowMonth(s) ? INDEPENDENT.slowLeads : INDEPENDENT.leads) + extraLeads(s);
   s.negotiated = s.negotiated.filter((uid) => s.offers.some((t) => t.uid === uid));
   let guard = 0;
   while (s.offers.length < target && eligible.length && guard++ < 30) {
@@ -108,7 +109,7 @@ export function refreshOffers(s: GameState) {
     if (s.offers.some((t) => t.templateId === tpl.id) && guard < 20) continue;
     s.offers.push(createTicket(s, tpl));
   }
-  if (s.level >= 1 && !s.offers.some((t) => t.freelance) && random(s) < 0.5 && pool.length) addFreelance(s);
+  if (s.level >= 1 && !s.offers.some((t) => t.freelance) && random(s) < (extraLeads(s) ? 0.85 : 0.5) && pool.length) addFreelance(s);
 }
 export function addFreelance(s: GameState) {
   if (independent(s)) { refreshLeads(s); if (s.offers.length < INDEPENDENT.leads + 1) s.offers.push(createTicket(s, pick(s, TICKET_TEMPLATES.filter((t) => isEligible(s, t))), true)); return; }
@@ -359,3 +360,11 @@ export function negotiate(s: GameState, uid: string): 'up' | 'same' | 'lost' | n
   notify(s, join(`${t.client} não aceitou o reajuste, mas a proposta segue de pé.`, `${t.client} turned down the raise, but the offer still stands.`), 'info');
   return 'same';
 }
+
+/** Contato de conferência: uma proposta boa (avançada ou épica, se der) entra na fila. */
+registerLead((s) => {
+  const pool = TICKET_TEMPLATES.filter((t) => isEligible(s, t));
+  const good = pool.filter((t) => t.complexity === 'advanced' || t.complexity === 'epic');
+  const list = good.length ? good : pool;
+  if (list.length) s.offers.push(createTicket(s, pick(s, list), true));
+});
