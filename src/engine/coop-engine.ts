@@ -4,6 +4,7 @@ import type { GameState } from '../types';
 import { transact } from './economy-engine';
 import { join, notify } from './feedback';
 import { attributes, buffFactor, checkAchievements, energyFactor, gear, stressFactor } from './progression-engine';
+import { addReputation } from '../utils/reputation';
 
 /**
  * Projetos em equipe (multiplayer B2), do lado do jogador. O motor só acumula as horas trabalhadas
@@ -60,7 +61,7 @@ export function claimCoopReward(s: GameState, projectId: string, template: strin
   }
   transact(s, r.money, join(`Projeto em equipe: ${title[0]}`, `Team project: ${title[1]}`));
   s.xp += r.xp;
-  s.reputation = Math.min(100, s.reputation + r.rep);
+  addReputation(s, r.rep);
   s.stats.coop += 1;
   notify(s, join(`Projeto “${title[0]}” entregue em equipe! +R$ ${r.money}, +${r.xp} XP`, `Team project “${title[1]}” delivered! +R$ ${r.money}, +${r.xp} XP`), 'good', 'promo');
   checkAchievements(s);

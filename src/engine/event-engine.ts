@@ -8,6 +8,7 @@ import { transact } from './economy-engine';
 import { attributes, unlock } from './progression-engine';
 import { addFreelance } from './ticket-engine';
 import { calendar, DAY } from './time-engine';
+import { addReputation } from '../utils/reputation';
 
 const busyStage = (s: GameState) => !!s.ticket && ['ANALYSIS', 'DEVELOPMENT', 'UNIT_TEST'].includes(s.ticket.stage);
 
@@ -63,7 +64,7 @@ export function resolveEvent(s: GameState, index: number) {
   if (e.money) transact(s, e.money, def.title);
   s.energy = clamp(s.energy + (e.energy ?? 0));
   s.stress = clamp(s.stress + (e.stress ?? 0));
-  s.reputation = clamp(s.reputation + (e.rep ?? 0));
+  addReputation(s, e.rep ?? 0);
   s.xp += e.xp ?? 0;
   s.salaryBonus += e.raise ?? 0;
   if (e.hours) s.busyUntil = Math.max(s.busyUntil, s.time) + e.hours * 60;

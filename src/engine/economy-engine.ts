@@ -7,6 +7,7 @@ import type { GameState, L } from '../types';
 import { clamp, random } from '../utils/rng';
 import { join, notify } from './feedback';
 import { averageRating, certificationBlock, coursePrice, examPrice } from './progression-engine';
+import { addReputation } from '../utils/reputation';
 
 export function transact(s: GameState, amount: number, label: L) {
   if (!amount) return;
@@ -59,7 +60,7 @@ export const extraLeads = (s: GameState) => s.subscriptions.reduce((n, id) => n 
 export function rescue(s: GameState) {
   if (s.money >= ECONOMY.debtLimit) return;
   transact(s, ECONOMY.rescueBalance - s.money, ['Renegociação de dívidas', 'Debt renegotiation']);
-  s.reputation = clamp(s.reputation - ECONOMY.rescueRepLoss);
+  addReputation(s, -ECONOMY.rescueRepLoss);
   notify(s, join('Você renegociou as dívidas. Recomeço, com a reputação arranhada.', 'You renegotiated your debt. A fresh start, with a dented reputation.'), 'bad', 'error');
 }
 export function buyEquipment(s: GameState, id: string): boolean {
@@ -123,7 +124,7 @@ export function useConsumable(s: GameState, id: string): boolean {
   if (c.busy) s.busyUntil = Math.max(s.busyUntil, s.time + c.busy);
   if (c.boost) s.boosts[c.boost.id] = s.time + c.boost.hours * 60;
   if (c.xp) s.xp += c.xp;
-  if (c.rep) s.reputation = clamp(s.reputation + c.rep);
+  if (c.rep) addReputation(s, c.rep);
   if (c.lead) addLead(s);
   s.cooldowns[id] = s.time + c.cooldown * 60;
   notify(s, join(`${c.name[0]}: ${c.benefit[0]}`, `${c.name[1]}: ${c.benefit[1]}`), 'good', 'buy');
