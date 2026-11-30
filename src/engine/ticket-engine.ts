@@ -9,6 +9,7 @@ import { extraLeads, independent, registerLead, slowMonth, transact } from './ec
 import { join, notify } from './feedback';
 import { attributes, buffFactor, energyFactor, gear, stressFactor } from './progression-engine';
 import { DAY } from './time-engine';
+import { addReputation } from '../utils/reputation';
 
 const BUG_SLOTS = { easy: 2, medium: 3, hard: 4, advanced: 5, epic: 7 };
 const WORK_STAGES = ['ANALYSIS', 'DEVELOPMENT', 'UNIT_TEST'];
@@ -138,7 +139,7 @@ export function refuseTicket(s: GameState, uid: string) {
 export function abandonTicket(s: GameState) {
   const t = s.ticket;
   if (!t) return;
-  s.reputation = clamp(s.reputation - t.repGain - 1);
+  addReputation(s, -t.repGain - 1);
   s.ticket = null;
   s.activity = 'idle';
   notify(s, join('Chamado devolvido. A reputação caiu.', 'Ticket returned. Reputation dropped.'), 'bad', 'error');
@@ -258,7 +259,7 @@ export function progressPipeline(s: GameState, hours: number) {
   const t = s.ticket;
   if (!t) return;
   if (t.stage !== 'PRD' && s.time > t.deadline + LATE.cancelAfterDays * DAY) {
-    s.reputation = clamp(s.reputation - t.repGain - 2);
+    addReputation(s, -t.repGain - 2);
     s.ticket = null;
     notify(s, join('O cliente cancelou o chamado atrasado.', 'The client cancelled the overdue ticket.'), 'bad', 'error');
     refreshOffers(s);
@@ -301,7 +302,7 @@ export function completeTicket(s: GameState, t: Ticket) {
     s.clients[t.client] = clamp((s.clients[t.client] ?? 0) + delta, INDEPENDENT.clientRepMin, INDEPENDENT.clientRepMax);
   }
   s.xp += xp;
-  s.reputation = clamp(s.reputation + rep);
+  addReputation(s, rep);
   // Aprender fazendo.
   const growth = { easy: 0.5, medium: 0.7, hard: 0.9, advanced: 1.1, epic: 1.6 }[t.complexity];
   s.base.abap += growth;

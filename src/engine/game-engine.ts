@@ -13,6 +13,7 @@ import { progressCoop } from './coop-engine';
 import { createTicket, progressPipeline, progressWork, refreshOffers } from './ticket-engine';
 import { calendar, DAY } from './time-engine';
 import { advanceTutorial } from './tutorial';
+import { addReputation } from '../utils/reputation';
 
 export const SAVE_VERSION = 9;
 
@@ -201,7 +202,7 @@ function step(s: GameState, minutes: number) {
     s.collapsed = true;
     s.resume = 'idle';
     s.activity = 'rest';
-    if (burnout) s.reputation = clamp(s.reputation - COLLAPSE.repLoss);
+    if (burnout) addReputation(s, -COLLAPSE.repLoss);
     notify(s, burnout
       ? join('Burnout! Você precisa parar até o estresse baixar.', 'Burnout! You must stop until stress drops.')
       : join('Exaustão! Descanso obrigatório.', 'Exhausted! Mandatory rest.'), 'bad', 'error');
