@@ -7,7 +7,12 @@ import type { GameState } from '../types';
  * Escritório compartilhado (ver scripts/office.mjs). Cada colega joga a própria carreira; aqui só chegam
  * presença, mural e emotes. Fica fora do estado do jogo: nada disso entra no save além do código.
  */
-export type FeedKind = 'delivered' | 'promoted' | 'certified' | 'achievement' | 'joined' | 'left' | 'project' | 'projectdone' | 'projectfailed';
+export type FeedKind = 'delivered' | 'promoted' | 'certified' | 'achievement' | 'joined' | 'left' | 'project' | 'projectdone' | 'projectfailed' | 'badge' | 'renamed';
+/** Placar da equipe (pontos = horas de projeto em equipe + bônus por projeto concluído). */
+export interface TeamStats { points: number; weekPoints: number; hours: number; projects: number; deliveries: number }
+export interface OfficeRankRow { name: string; members: string[]; points: number; weekPoints: number; projects: number; hours: number; badges: number; mine: boolean }
+export interface OfficeRanking { total: number; week: OfficeRankRow[]; all: OfficeRankRow[]; mine: (OfficeRankRow & { position: number | null; weekPosition: number | null }) | null }
+const NO_STATS: TeamStats = { points: 0, weekPoints: 0, hours: 0, projects: 0, deliveries: 0 };
 export interface Project {
   id: string; template: string; size: 'm' | 'l' | 'xl'; by: string; created: number; deadline: number;
   phases: { need: number; done: Record<string, number> }[]; status: 'open' | 'done' | 'failed'; closedAt: number;
@@ -35,8 +40,11 @@ export interface OfficeState {
   emotes: Emote[];
   projects: Project[];
   connected: boolean;
+  name: string;
+  stats: TeamStats;
+  badges: Record<string, number>;
 }
-const EMPTY: OfficeState = { code: null, you: null, members: [], feed: [], emotes: [], projects: [], connected: false };
+const EMPTY: OfficeState = { code: null, you: null, members: [], feed: [], emotes: [], projects: [], connected: false, name: '', stats: NO_STATS, badges: {} };
 export const officeStore = createStore<OfficeState>(EMPTY);
 export const useOffice = () => useSyncExternalStore(officeStore.subscribe, officeStore.get);
 
@@ -56,18 +64,21 @@ async function call<T>(body: Record<string, unknown>): Promise<T | string> {
   } catch { return 'sem conexão'; }
 }
 
-interface View { code: string; you: string; key: string; members: Member[]; feed: FeedItem[]; projects: Project[] }
+interface Team { name: string; stats: TeamStats; badges: Record<string, number> }
+interface View extends Partial<Team> { code: string; you: string; key: string; members: Member[]; feed: FeedItem[]; projects: Project[] }
 
 let source: EventSource | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let heartbeat: ReturnType<typeof setInterval> | null = null;
 let current: (() => GameState | null) | null = null;
 let coopTimer: ReturnType<typeof setInterval> | null = null;
+/** Chave do fluxo (só identifica o seu escritório no ranking; muda quando o servidor reinicia). */
+let streamKey: string | null = null;
 /** Porta de escrita no jogo (o `act` da store), para o serviço não depender dela diretamente. */
 export type Apply = <R>(fn: (s: GameState) => R) => R | undefined;
 
 function apply(v: View) {
-  officeStore.set({ code: v.code, you: v.you, members: v.members, feed: v.feed, projects: v.projects ?? [] });
+  officeStore.set({ code: v.code, you: v.you, members: v.members, feed: v.feed, projects: v.projects ?? [], name: v.name ?? '', stats: v.stats ?? NO_STATS, badges: v.badges ?? {} });
 }
 function upsertProject(p: Project) {
   const list = officeStore.get().projects;
@@ -118,6 +129,7 @@ export async function openOffice(getGame: () => GameState | null, act: Apply) {
     return;
   }
   apply(v);
+  streamKey = v.key;
   settle(getGame, act);
   source = new EventSource(`/api/office/stream?code=${v.code}&key=${v.key}`);
   source.addEventListener('open', () => { officeStore.set({ connected: true }); sendStatus(getGame()); });
@@ -136,6 +148,10 @@ export async function openOffice(getGame: () => GameState | null, act: Apply) {
   source.addEventListener('project', (e) => {
     upsertProject(JSON.parse((e as MessageEvent).data) as Project);
     settle(getGame, act);
+  });
+  source.addEventListener('team', (e) => {
+    const t = JSON.parse((e as MessageEvent).data) as Team;
+    officeStore.set({ name: t.name, stats: t.stats, badges: t.badges });
   });
   source.addEventListener('emote', (e) => {
     const em = JSON.parse((e as MessageEvent).data) as Emote;
@@ -179,10 +195,30 @@ export async function proposeProject(g: GameState, template: string, size: strin
   if (typeof r !== 'string') upsertProject(r);
   return r;
 }
+/** Dá (ou troca) o nome do escritório, que aparece no ranking. Qualquer membro pode. */
+export async function renameOffice(g: GameState, name: string): Promise<string | null> {
+  if (!g.office) return 'offline';
+  const r = await call<Team>({ action: 'rename', id: g.runId, code: g.office, name });
+  if (typeof r === 'string') return r;
+  officeStore.set({ name: r.name, stats: r.stats, badges: r.badges });
+  return null;
+}
+/** Ranking dos escritórios; com a chave do fluxo, o seu vem marcado. */
+export async function fetchOfficeRanking(): Promise<OfficeRanking> {
+  if (!officeAvailable()) throw new Error('offline');
+  const { code } = officeStore.get();
+  const res = await fetch(code && streamKey ? `/api/office/ranking?code=${code}&key=${streamKey}` : '/api/office/ranking', { cache: 'no-store' });
+  if (!res.ok) throw new Error(String(res.status));
+  return (await res.json()) as OfficeRanking;
+}
+/** Nome para mostrar: o escolhido ou "Escritório de <primeiro membro>". */
+export const officeTitle = (name: string, members: string[]): [string, string] =>
+  name ? [name, name] : [`Escritório de ${members[0] ?? '?'}`, `${members[0] ?? '?'}’s office`];
 export async function leaveOffice(g: GameState): Promise<void> {
   if (g.office) await call({ action: 'leave', id: g.runId, code: g.office });
   closeOffice();
   officeStore.set(EMPTY);
+  streamKey = null;
 }
 
 // O servidor aceita um aviso de mural por segundo e uma presença a cada 4 s: os envios fazem fila.
