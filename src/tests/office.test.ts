@@ -80,6 +80,13 @@ test('escritório: fluxo só abre com a chave certa e repassa presença, mural e
   assert.match(ev, /event: emote[\s\S]*"party"/);
   assert.match(ev, /event: feed[\s\S]*"promoted"/);
   assert.equal(view(await o.hello(run(1), a.code, member('Ana'))).members.find((m) => m.who === b.you)!.status!.activity, 'work');
+  // Lugar: sem `place` (cliente antigo) é home office; 'office' = escritório da equipe; lixo vira home.
+  assert.equal(view(await o.hello(run(1), a.code, member('Ana'))).members.find((m) => m.who === b.you)!.status!.place, 'home');
+  await o.status(run(2), a.code, 'work', 4, 'office');
+  assert.match(sa.events().at(-1)!, /"place":"office"/);
+  assert.equal(view(await o.hello(run(1), a.code, member('Ana'))).members.find((m) => m.who === b.you)!.status!.place, 'office');
+  await o.status(run(2), a.code, 'work', 4, '<script>');
+  assert.match(sa.events().at(-1)!, /"place":"home"/);
   // Desconectar avisa os outros; uma conexão nova do mesmo membro fecha a antiga.
   const sb2 = sink();
   o.connect(a.code, b.you, sb2);

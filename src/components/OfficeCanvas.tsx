@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { coworkHotspotAt, drawCowork } from '../game/scenes/cowork-scene';
 import { drawOffice, hotspotAt, type Hotspot, type SceneView } from '../game/scenes/office-scene';
 import { H, W } from '../game/objects/iso';
 import { audio } from '../services/audio';
@@ -20,7 +21,7 @@ export function OfficeCanvas({ view, labels, onPick }: { view: SceneView; labels
       last = now;
       clock += dt * (v.speed ? Math.min(2, 0.8 + v.speed * 0.2) : 0.25);
       if (v.anim === 'type' && v.speed && now - lastKey > 130 + Math.random() * 260) { lastKey = now; audio.key(); }
-      drawOffice(ctx, v, clock, hoverRef.current);
+      (v.place === 'office' ? drawCowork : drawOffice)(ctx, v, clock, hoverRef.current);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -34,7 +35,8 @@ export function OfficeCanvas({ view, labels, onPick }: { view: SceneView; labels
     const scale = Math.min(r.width / W, r.height / H);
     const x = (e.clientX - r.left - (r.width - W * scale) / 2) / scale;
     const y = (e.clientY - r.top - (r.height - H * scale) / 2) / scale;
-    return { id: hotspotAt(x, y, viewRef.current), x: e.clientX - r.left, y: e.clientY - r.top };
+    const v = viewRef.current;
+    return { id: v.place === 'office' ? coworkHotspotAt(x, y, v) : hotspotAt(x, y, v), x: e.clientX - r.left, y: e.clientY - r.top };
   };
   return (
     <div className="relative h-full w-full">

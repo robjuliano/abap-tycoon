@@ -11,21 +11,21 @@ export interface SceneView {
   anim: AnimName; character: Character; progress: number | null; watered: boolean; speed: number;
   /** Já foi a uma conferência (crachá na parede). */
   conference?: boolean;
-  /** Colegas do escritório compartilhado que estão online (até 3). */
+  /** 'office' = escritório da equipe (coworking, cena em cowork-scene.ts); senão, home office sozinho. */
+  place?: 'home' | 'office';
+  /** Colegas que estão no escritório da equipe agora (até 3). Só aparecem no coworking. */
   colleagues?: Colleague[];
 }
 /** Colega visitando o escritório: aparência, o que está fazendo e o emote do momento. */
 export interface Colleague { character: Character; activity: string; label: string; emote: string | null }
-/** Onde os colegas ficam em pé, longe da mesa, do sofá e do caminho do personagem. */
-const GUEST_SPOTS: [number, number][] = [[5.6, 6.7], [7.9, 3.8], [4.1, 7.0]];
-const GUEST_ANIM: Record<string, AnimName> = { rest: 'coffee', leisure: 'coffee', idle: 'coffee', work: 'walk', study: 'walk' };
-export type Hotspot = 'computer' | 'books' | 'coffee' | 'sofa' | 'plant' | 'window' | 'clock' | 'door' | 'board';
-interface Area { id: Hotspot; x: number; y: number; w: number; h: number }
-const area = (id: Hotspot, points: Pt[]): Area => {
+/** 'team' (quadro da equipe) e 'home' (porta de volta para casa) só existem no coworking. */
+export type Hotspot = 'computer' | 'books' | 'coffee' | 'sofa' | 'plant' | 'window' | 'clock' | 'door' | 'board' | 'team' | 'home';
+export interface Area { id: Hotspot; x: number; y: number; w: number; h: number }
+export const area = (id: Hotspot, points: Pt[]): Area => {
   const xs = points.map((p) => p[0]); const ys = points.map((p) => p[1]);
   return { id, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
 };
-const cube = (x: number, y: number, z: number, w: number, d: number, h: number): Pt[] =>
+export const cube = (x: number, y: number, z: number, w: number, d: number, h: number): Pt[] =>
   [iso(x, y, z + h), iso(x + w, y, z + h), iso(x, y + d, z + h), iso(x + w, y + d, z), iso(x, y + d, z), iso(x + w, y, z)];
 
 export const HOTSPOTS: Area[] = [
@@ -50,7 +50,7 @@ function mix(a: string, b: string, k: number) {
   const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
   return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * k)).join(',')})`;
 }
-function sky(hour: number): [string, string] {
+export function sky(hour: number): [string, string] {
   const i = SKY.findIndex((s) => s[0] > hour);
   const a = SKY[i - 1]!; const b = SKY[i]!;
   const k = (hour - a[0]) / (b[0] - a[0]);
@@ -86,8 +86,16 @@ function room(c: Ctx, v: SceneView, t: number, hour: number) {
     poly(c, [iso(2.4, 2.4), iso(6.6, 2.4), iso(6.6, 5.6), iso(2.4, 5.6)], stage >= 3 ? '#a8486a' : '#e0896a');
   }
   // Janela (maior no escritório sênior).
-  const [high, low] = sky(hour);
   const w0 = apt ? 2.2 : stage >= 3 ? 2.6 : 3.2; const wl = apt ? 3.4 : stage >= 3 ? 3 : 2;
+  windowView(c, w0, wl, hour, t, stage >= 3 ? 26 : 12);
+  clock(c, hour);
+  door(c);
+  decor(c, v, t);
+}
+
+/** Janela na parede da esquerda, de `w0` a `w0 + wl`: céu, sol/lua, nuvens ou estrelas e a cidade. */
+export function windowView(c: Ctx, w0: number, wl: number, hour: number, t: number, skyline: number) {
+  const [high, low] = sky(hour);
   onWall(c, 'left', w0 - 0.15, wl + 0.3, 40, 58, '#f2e6d0');
   onWall(c, 'left', w0, wl, 44, 25, low); onWall(c, 'left', w0, wl, 69, 25, high);
   const dark = darkness(hour);
@@ -98,20 +106,27 @@ function room(c: Ctx, v: SceneView, t: number, hour: number) {
   else for (let i = 0; i < 2; i++) { const k = (t * 0.02 + i * 0.5) % 1; const [cx, cy] = iso(0, w0 + 0.25 + (1 - k) * (wl - 0.7), 76 + i * 9); rect(c, cx - 7, cy, 14, 4, 'rgba(255,255,255,.75)'); }
   // Cidade ao fundo.
   for (let i = 0; i < wl * 4; i++) {
-    const h = 6 + ((i * 17) % (stage >= 3 ? 26 : 12));
+    const h = 6 + ((i * 17) % skyline);
     onWall(c, 'left', w0 + i / 4, 0.22, 44, h, dark > 0.5 ? '#141a38' : '#7d93b8');
     if (dark > 0.5 && i % 2) onWall(c, 'left', w0 + i / 4 + 0.07, 0.07, 44 + (h % 9), 2, '#ffd86b');
   }
   onWall(c, 'left', w0 + wl / 2 - 0.04, 0.08, 44, 50, '#f2e6d0'); onWall(c, 'left', w0, wl, 68, 2, '#f2e6d0');
-  // Relógio com ponteiros reais.
+}
+/** Relógio com ponteiros reais, na parede da direita. */
+export function clock(c: Ctx, hour: number) {
   const [kx, ky] = iso(1.8, 0, 92);
   c.fillStyle = '#2b2233'; c.beginPath(); c.arc(kx, ky, 10, 0, 7); c.fill();
   c.fillStyle = '#fdf6e3'; c.beginPath(); c.arc(kx, ky, 8, 0, 7); c.fill();
   const hand = (turn: number, len: number, color: string) => { c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.moveTo(kx, ky); c.lineTo(kx + Math.sin(turn * 6.283) * len, ky - Math.cos(turn * 6.283) * len); c.stroke(); };
   hand((hour % 12) / 12, 4.5, '#2b2233'); hand(hour % 1, 7, '#e0533f');
-  // Porta.
-  onWall(c, 'right', 7.35, 1.3, 0, 72, '#4a2f2a'); onWall(c, 'right', 7.45, 1.1, 0, 68, '#9a5f42');
-  const [dx, dy] = iso(7.65, 0, 32); rect(c, dx, dy, 3, 3, '#ffd166');
+}
+/** Porta na parede da direita, começando em `at`. */
+export function door(c: Ctx, at = 7.35) {
+  onWall(c, 'right', at, 1.3, 0, 72, '#4a2f2a'); onWall(c, 'right', at + 0.1, 1.1, 0, 68, '#9a5f42');
+  const [dx, dy] = iso(at + 0.3, 0, 32); rect(c, dx, dy, 3, 3, '#ffd166');
+}
+function decor(c: Ctx, v: SceneView, t: number) {
+  const stage = officeStage(v.level);
   // Decoração conforme a carreira.
   if (stage >= 1) { onWall(c, 'right', 5.15, 0.9, 60, 34, '#fdf6e3'); onWall(c, 'right', 5.25, 0.7, 64, 26, '#ef476f'); onWall(c, 'right', 5.4, 0.4, 70, 12, '#ffd166'); }
   if (stage >= 2) {
@@ -229,7 +244,7 @@ function chair(c: Ctx, ergonomic: boolean, back: boolean) {
   if (!back) { box(c, 3.55, 2.05, 0, 0.12, 0.12, 12, '#333'); box(c, 3.3, 1.8, 11, 0.7, 0.65, 4, col); }
   else { box(c, 3.1, 1.85, 13, 0.14, 0.55, ergonomic ? 28 : 18, col); if (ergonomic) box(c, 3.08, 1.9, 42, 0.16, 0.45, 7, '#24566f'); }
 }
-function sofa(c: Ctx, catTime?: number) {
+export function sofa(c: Ctx, catTime?: number) {
   box(c, 0.1, 4.7, 0, 0.4, 2.8, 28, '#6d4c8d'); box(c, 0.45, 4.7, 0, 1.2, 2.8, 12, '#8463a8');
   box(c, 0.45, 4.6, 0, 1.2, 0.3, 19, '#6d4c8d'); box(c, 0.45, 7.3, 0, 1.2, 0.3, 19, '#6d4c8d'); box(c, 0.6, 4.95, 12, 0.7, 0.6, 5, '#f2b134');
   if (catTime !== undefined) {
@@ -242,9 +257,9 @@ function sofa(c: Ctx, catTime?: number) {
     const [ex, ey] = iso(0.86, 7.05, 19); rect(c, ex, ey, 2, 3, fur); const [fx, fy] = iso(1.02, 7.12, 19); rect(c, fx, fy, 2, 3, fur);
   }
 }
-function plant(c: Ctx, t: number, stage: number, watered: boolean) {
-  box(c, 7.5, 5.7, 0, 0.6, 0.6, 14, '#c9663f');
-  const [x, y] = iso(7.8, 6, 14);
+export function plant(c: Ctx, t: number, stage: number, watered: boolean, at: Pt = [7.5, 5.7]) {
+  box(c, at[0], at[1], 0, 0.6, 0.6, 14, '#c9663f');
+  const [x, y] = iso(at[0] + 0.3, at[1] + 0.3, 14);
   const n = 7 + stage * 3;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI - Math.PI; const sway = Math.sin(t * 1.3 + i) * 1.2;
@@ -254,9 +269,8 @@ function plant(c: Ctx, t: number, stage: number, watered: boolean) {
 }
 
 let lightLayer: HTMLCanvasElement | null = null;
-function lighting(c: Ctx, v: SceneView, hour: number, t: number) {
-  const dark = darkness(hour);
-  if (dark <= 0) return;
+/** Escurece a cena à noite, abrindo um halo em cada luz: [ponto, raio, força]. */
+export function nightShade(c: Ctx, dark: number, lights: [Pt, number, number][]) {
   lightLayer ??= Object.assign(document.createElement('canvas'), { width: W, height: H });
   const l = lightLayer.getContext('2d')!;
   l.globalCompositeOperation = 'source-over';
@@ -269,11 +283,17 @@ function lighting(c: Ctx, v: SceneView, hour: number, t: number) {
     g.addColorStop(0, `rgba(0,0,0,${power})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     l.fillStyle = g; l.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  const asleep = v.anim === 'sleep';
-  if (!asleep) { glow(iso(3.8, 0.8, 42), 80 + Math.sin(t * 9) * 1.5, 0.8); if (!v.equipment.includes('laptop')) glow(iso(2.9, 0.9, 38), 55, 0.9); }
-  glow(iso(0, 4.2, 70), 55, 0.4);
-  if (officeStage(v.level) >= 3) glow(iso(5, 0, 105), 90, 0.4);
+  for (const [p, r, power] of lights) glow(p, r, power);
   c.drawImage(lightLayer, 0, 0);
+}
+function lighting(c: Ctx, v: SceneView, hour: number, t: number) {
+  const dark = darkness(hour);
+  if (dark <= 0) return;
+  const asleep = v.anim === 'sleep';
+  const lights: [Pt, number, number][] = [[iso(0, 4.2, 70), 55, 0.4]];
+  if (!asleep) { lights.push([iso(3.8, 0.8, 42), 80 + Math.sin(t * 9) * 1.5, 0.8]); if (!v.equipment.includes('laptop')) lights.push([iso(2.9, 0.9, 38), 55, 0.9]); }
+  if (officeStage(v.level) >= 3) lights.push([iso(5, 0, 105), 90, 0.4]);
+  nightShade(c, dark, lights);
   // Tom quente da luminária.
   if (!asleep) {
     const [x, y] = iso(3.2, 1, 34);
@@ -283,21 +303,15 @@ function lighting(c: Ctx, v: SceneView, hour: number, t: number) {
   }
 }
 
-function guests(c: Ctx, list: Colleague[], t: number) {
-  list.slice(0, GUEST_SPOTS.length).forEach((g, i) => {
-    const [gx, gy] = GUEST_SPOTS[i]!;
-    const [x, y] = iso(gx, gy);
-    const anim: AnimName = g.emote === '🎉' ? 'celebrate' : GUEST_ANIM[g.activity] ?? 'coffee';
-    // Quem está "trabalhando" fica parado pensando (relógio parado = sem passos).
-    drawCharacter(c, g.character, anim, anim === 'walk' ? 0 : t + i, x, y, -1);
-    c.save();
-    c.font = 'bold 8px monospace'; c.textAlign = 'center';
-    const w = Math.ceil(c.measureText(g.label).width) + 6;
-    rect(c, x - w / 2, y - 56, w, 11, 'rgba(27,21,48,.85)');
-    c.fillStyle = '#fdf6e3'; c.fillText(g.label, x, y - 47);
-    if (g.emote) { c.font = '14px sans-serif'; c.fillText(g.emote, x + w / 2 + 6, y - 46 - Math.abs(Math.sin(t * 4)) * 3); }
-    c.restore();
-  });
+/** Etiqueta com o nome (e o emote do momento) sobre a cabeça de um colega; (x, y) são os pés. */
+export function nameTag(c: Ctx, x: number, y: number, label: string, emote: string | null, t: number) {
+  c.save();
+  c.font = 'bold 8px monospace'; c.textAlign = 'center';
+  const w = Math.ceil(c.measureText(label).width) + 6;
+  rect(c, x - w / 2, y - 56, w, 11, 'rgba(27,21,48,.85)');
+  c.fillStyle = '#fdf6e3'; c.fillText(label, x, y - 47);
+  if (emote) { c.font = '14px sans-serif'; c.fillText(emote, x + w / 2 + 6, y - 46 - Math.abs(Math.sin(t * 4)) * 3); }
+  c.restore();
 }
 
 export function drawOffice(c: Ctx, v: SceneView, t: number, hover: Hotspot | null) {
@@ -327,7 +341,6 @@ export function drawOffice(c: Ctx, v: SceneView, t: number, hover: Hotspot | nul
     } else { const [x, y] = iso(4.5, 4); drawCharacter(c, v.character, v.anim, t, x, y, 1); }
   }
   plant(c, t, officeStage(v.level), v.watered);
-  guests(c, v.colleagues ?? [], t);
   lighting(c, v, hour, t);
   if (v.progress !== null) {
     const [x, y] = iso(3.9, 1.8, 78);

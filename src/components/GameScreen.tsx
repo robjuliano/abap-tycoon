@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { LuAward, LuBed, LuBriefcase, LuCode, LuGraduationCap, LuNetwork, LuSettings, LuShoppingCart, LuTicket, LuUsers, LuWallet } from 'react-icons/lu';
-import { EMOTES, useOffice } from '../services/office';
+import { EMOTES, goTo, inTheRoom, useOffice } from '../services/office';
 import { animation, drinkCoffee, isWorking, setActivity, waterPlant } from '../engine/game-engine';
 import { canPromote } from '../engine/progression-engine';
 import { calendar } from '../engine/time-engine';
@@ -29,8 +29,9 @@ export function GameScreen() {
   // O botão Equipe acende quando um colega posta no mural depois da última vez que você olhou.
   const [seenFeed, setSeenFeed] = useState(() => Date.now());
   useEffect(() => { if (panel === 'office') setSeenFeed(Date.now()); }, [panel, office.feed.length]);
-  const colleagues = office.members
-    .filter((m) => m.online && m.who !== office.you && m.status?.activity !== 'sleep')
+  // Em casa você trabalha sozinho; no escritório da equipe aparecem os colegas que também estão lá.
+  const place = g.office && office.place === 'office' ? 'office' : 'home';
+  const colleagues = inTheRoom(office)
     .map((m) => ({
       character: { name: m.name, company: m.company, ...m.look }, activity: m.status?.activity ?? 'idle', label: m.name,
       emote: EMOTES[office.emotes.find((e) => e.who === m.who)?.emote ?? ''] ?? null,
@@ -40,12 +41,14 @@ export function GameScreen() {
     ({
       computer: work, books: () => open('study'), coffee: () => act(drinkCoffee), sofa: () => open('rest'), plant: () => act(waterPlant),
       window: () => act((s) => setActivity(s, 'leisure')), clock: () => setSpeed(g.speed ? 0 : 1), door: () => act((s) => setActivity(s, 'leisure')), board: () => open('career'),
+      team: () => open('office'), home: () => goTo(g, 'home'),
     })[id]();
   };
   const labels: Record<Hotspot, string> = {
     computer: tr(['Computador: trabalhar', 'Computer: work']), books: tr(['Estante: estudar', 'Bookshelf: study']), coffee: tr(['Tomar café', 'Drink coffee']),
     sofa: tr(['Sofá: descansar', 'Sofa: rest']), plant: tr(['Regar a planta (1×/dia)', 'Water the plant (daily)']), window: tr(['Olhar lá fora (lazer, pago)', 'Look outside (leisure, paid)']),
     clock: tr(['Relógio: pausar/retomar', 'Clock: pause/resume']), door: tr(['Sair para espairecer (lazer, pago)', 'Step out (leisure, paid)']), board: tr(['Quadro: carreira', 'Board: career']),
+    team: tr(['Quadro da equipe', 'Team board']), home: tr(['Porta: voltar para o home office', 'Door: back to working from home']),
   };
   const actions: [string, L, ReactNode, () => void, boolean, boolean?][] = [
     ['work', ['Trabalhar', 'Work'], <LuCode />, work, g.activity === 'work'],
@@ -67,7 +70,14 @@ export function GameScreen() {
       <TopBar />
       <div className="stage">
         <div className="company">{g.character.company}<small>{g.character.name}</small></div>
-        <OfficeCanvas labels={labels} onPick={pick} view={{ minuteOfDay: c.minuteOfDay, weekend: c.weekend, level: g.level, equipment: g.equipment, skills: g.skills.length, anim: animation(g), character: g.character, progress, watered: g.wateredDay === c.day, speed: g.speed, colleagues, conference: 'conference' in g.cooldowns }} />
+        <OfficeCanvas labels={labels} onPick={pick} view={{ minuteOfDay: c.minuteOfDay, weekend: c.weekend, level: g.level, equipment: g.equipment, skills: g.skills.length, anim: animation(g), character: g.character, progress, watered: g.wateredDay === c.day, speed: g.speed, place, colleagues, conference: 'conference' in g.cooldowns }} />
+        {g.office && (
+          <button type="button" className="place-toggle" disabled={!office.connected} onClick={() => goTo(g, place === 'office' ? 'home' : 'office')}>
+            {place === 'office'
+              ? `🏠 ${tr(['Voltar para o home office', 'Back to working from home'])}`
+              : `🏢 ${tr(['Ir ao escritório da equipe', 'Go to the team office'])}${inTheRoom(office).length ? ` (${inTheRoom(office).length})` : ''}`}
+          </button>
+        )}
         {!g.speed && <div className="paused">❚❚ {tr(['PAUSADO', 'PAUSED'])}</div>}
         <TutorialCard />
       </div>

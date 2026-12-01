@@ -8,7 +8,7 @@ export interface Project {
   phases: { need: number; done: Record<string, number> }[]; status: 'open' | 'done' | 'failed'; closedAt: number; last?: Record<string, number>;
 }
 export interface FeedItem { at: number; who: string; name: string; kind: FeedKind; ref?: string | number }
-export interface Status { activity: string; at: number }
+export interface Status { activity: string; at: number; place: 'home' | 'office' }
 export interface PublicMember extends MemberInput { who: string; online: boolean; status: Status | null }
 export interface TeamStats { points: number; weekPoints: number; hours: number; projects: number; deliveries: number }
 export interface Team { name: string; badges: Record<string, number>; stats: TeamStats }
@@ -53,7 +53,7 @@ export class Offices {
   hello(runId: string, code: string, member: MemberInput): Promise<OfficeView | string>;
   leave(runId: string, code: string, now?: number): Promise<{ ok: true } | string>;
   feed(runId: string, code: string, item: { kind: FeedKind; ref: string | number }, now?: number): Promise<{ ok: true } | string>;
-  status(runId: string, code: string, activity: string, level?: number): Promise<{ ok: true } | string>;
+  status(runId: string, code: string, activity: string, level?: number, place?: string): Promise<{ ok: true } | string>;
   emote(runId: string, code: string, emote: string): Promise<{ ok: true } | string>;
   propose(runId: string, code: string, template: string, size: string, now?: number): Promise<Project | string>;
   work(runId: string, code: string, projectId: string, phase: number, hours: number, now?: number): Promise<{ accepted: number; project: Project } | string>;
