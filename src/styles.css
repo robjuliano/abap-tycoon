@@ -34,6 +34,8 @@
   .stage { grid-area: stage; position: relative; min-height: 0; background: radial-gradient(ellipse at 50% 55%, #3b2d6b, #171030 70%); }
   .office { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
   .company { position: absolute; left: 12px; top: 10px; z-index: 2; font-weight: 700; color: var(--gold); pointer-events: none; }
+  .place-toggle { position: absolute; right: 12px; top: 10px; z-index: 2; background: var(--panel); border: 2px solid var(--gold); border-radius: 10px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .place-toggle:disabled { opacity: .5; cursor: default; }
   .paused { position: absolute; top: 12px; left: 50%; translate: -50% 0; background: #000a; padding: 4px 14px; border-radius: 20px; letter-spacing: 2px; pointer-events: none; }
   .tooltip { position: absolute; pointer-events: none; background: var(--ink); border: 2px solid var(--gold); border-radius: 8px; padding: 4px 9px; font-size: 12px; white-space: nowrap; z-index: 5; }
   .tutorial { position: absolute; left: 12px; bottom: 12px; width: 270px; background: var(--panel); border: 3px solid var(--gold); border-radius: 12px; padding: 10px 12px; box-shadow: 0 8px 20px #0008; animation: rise .3s; }

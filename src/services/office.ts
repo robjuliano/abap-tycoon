@@ -27,8 +27,10 @@ export interface FeedItem { at: number; who: string; name: string; kind: FeedKin
 export interface Member {
   who: string; name: string; company: string; level: number;
   look: { skin: number; hair: number; hairStyle: number; shirt: number };
-  online: boolean; status: { activity: string; at: number } | null;
+  online: boolean; status: { activity: string; at: number; place?: Place } | null;
 }
+/** Onde você está: 'home' (home office, sozinho) ou 'office' (escritório da equipe, tipo coworking). */
+export type Place = 'home' | 'office';
 export interface Emote { who: string; emote: string; at: number }
 export const EMOTES: Record<string, string> = { wave: '👋', coffee: '☕', party: '🎉', help: '🆘', fire: '🔥', thumbs: '👍' };
 
@@ -43,8 +45,10 @@ export interface OfficeState {
   name: string;
   stats: TeamStats;
   badges: Record<string, number>;
+  /** Só desta sessão: ao abrir o jogo você começa em casa. */
+  place: Place;
 }
-const EMPTY: OfficeState = { code: null, you: null, members: [], feed: [], emotes: [], projects: [], connected: false, name: '', stats: NO_STATS, badges: {} };
+const EMPTY: OfficeState = { code: null, you: null, members: [], feed: [], emotes: [], projects: [], connected: false, name: '', stats: NO_STATS, badges: {}, place: 'home' };
 export const officeStore = createStore<OfficeState>(EMPTY);
 export const useOffice = () => useSyncExternalStore(officeStore.subscribe, officeStore.get);
 
@@ -233,12 +237,22 @@ export function sendStatus(g: GameState | null) {
     statusTimer = null;
     const now = current?.();
     if (!now?.office) return;
-    const key = `${now.activity}:${now.level}:${Math.floor(Date.now() / 60_000)}`;
+    const place = officeStore.get().place;
+    const key = `${now.activity}:${now.level}:${place}:${Math.floor(Date.now() / 60_000)}`;
     if (key === lastStatus) return;
     lastStatus = key; lastStatusAt = Date.now();
-    void call({ action: 'status', id: now.runId, code: now.office, activity: now.activity, level: now.level });
+    void call({ action: 'status', id: now.runId, code: now.office, activity: now.activity, level: now.level, place });
   }, wait);
 }
+/** Vai ao escritório da equipe ou volta para o home office; os colegas veem pela presença. */
+export function goTo(g: GameState, place: Place) {
+  if (officeStore.get().place === place) return;
+  officeStore.set({ place: g.office ? place : 'home' });
+  sendStatus(g);
+}
+/** Colegas (sem você) que estão no escritório da equipe agora. */
+export const inTheRoom = (o: OfficeState) =>
+  o.members.filter((m) => m.who !== o.you && m.online && m.status?.place === 'office' && m.status.activity !== 'sleep');
 export function sendEmote(g: GameState, emote: string) {
   if (g.office) void call({ action: 'emote', id: g.runId, code: g.office, emote });
 }

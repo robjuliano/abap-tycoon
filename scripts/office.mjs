@@ -412,13 +412,14 @@ export class Offices {
   }
 
   /** Presença (o que a pessoa está fazendo agora) e emotes não ficam gravados: só são repassados. */
-  async status(runId, code, activity, level) {
+  /** `place`: 'office' quando a pessoa está no escritório da equipe (coworking); qualquer outro valor é home office. */
+  async status(runId, code, activity, level, place) {
     await this.load();
     const who = whoOf(runId);
     const office = this.data.offices[code];
     if (!office?.members[who]) return 'você não está neste escritório';
     if (!ACTIVITIES.includes(activity)) return 'atividade inválida';
-    const status = { activity, at: Date.now() };
+    const status = { activity, at: Date.now(), place: place === 'office' ? 'office' : 'home' };
     const conn = this.live.get(code)?.get(who);
     if (conn) conn.status = status;
     if (int(level, 0, MAX_LEVEL) && office.members[who].level !== level) { office.members[who].level = level; await this.persist(); }
@@ -535,7 +536,7 @@ export function officeHandler(offices) {
         if (typeof member === 'string') { json(res, 400, { error: member }); return true; }
         result = action === 'create' ? await offices.create(id, member) : action === 'join' ? await offices.join(id, code, member) : await offices.hello(id, code, member);
       } else if (action === 'leave') result = await offices.leave(id, code);
-      else if (action === 'status') result = await offices.status(id, code, body.activity, body.level);
+      else if (action === 'status') result = await offices.status(id, code, body.activity, body.level, body.place);
       else if (action === 'emote') result = await offices.emote(id, code, body.emote);
       else if (action === 'propose') result = await offices.propose(id, code, body.template, body.size);
       else if (action === 'work') result = await offices.work(id, code, body.project, body.phase, body.hours);
